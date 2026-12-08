@@ -61,6 +61,16 @@ if (hasValidClerkKeys) {
   }
 }
 
+// Ensure MongoDB connection is ready before any domain route (critical for cold starts / serverless)
+app.use('/api/v1', async (req, res, next) => {
+  try {
+    await connectDB();
+    next();
+  } catch (err) {
+    next(err);
+  }
+});
+
 // ── Authenticated / Domain Routes ──────────────────────────────────────────────
 app.use('/api/v1/business-profile', businessRoutes);
 app.use('/api/v1/customers', customerRoutes);
@@ -105,7 +115,7 @@ process.on('SIGINT', async () => {
   process.exit(0);
 });
 
-if (process.env.NODE_ENV !== 'test') {
+if (process.env.NODE_ENV !== 'test' && !process.env.VERCEL) {
   startServer();
 }
 

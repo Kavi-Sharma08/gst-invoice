@@ -234,37 +234,3 @@
 ::-webkit-scrollbar-thumb:hover {
   background: var(--faint);
 }
-
-/* Print media styles for A4 invoice printing */
-@page {
-  size: A4 portrait;
-  margin: 10mm;
-}
-
-@media print {
-  html,
-  body {
-    background: #ffffff !important;
-    color: #000000 !important;
-    -webkit-print-color-adjust: exact !important;
-    print-color-adjust: exact !important;
-  }
-
-  .no-print {
-    display: none !important;
-  }
-
-  .print-only {
-    display: block !important;
-  }
-
-  .print-page {
-    box-shadow: none !important;
-    border: none !important;
-    padding: 0 !important;
-    margin: 0 !important;
-    max-width: 100% !important;
-    width: 100% !important;
-    background: #ffffff !important;
-  }
-}

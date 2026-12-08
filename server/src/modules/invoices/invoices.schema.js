@@ -86,3 +86,10 @@ export const invoiceListQuerySchema = z.object({
   sort: z.string().trim().optional().default('-invoiceDate'),
   expand: z.union([z.string(), z.boolean()]).optional()
 });
+
+export const dashboardQuerySchema = z.object({
+  range: z
+    .enum(['this-month', 'last-6-months', 'current-fy', 'all-time'])
+    .optional()
+    .default('last-6-months')
+});

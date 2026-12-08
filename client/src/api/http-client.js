@@ -74,7 +74,23 @@ async function request(path, options = {}) {
   }
 
   const controller = new AbortController();
-  const timeoutId = setTimeout(() => controller.abort(), TIMEOUT_MS);
+  let timedOut = false;
+  const timeoutId = setTimeout(() => {
+    timedOut = true;
+    controller.abort();
+  }, TIMEOUT_MS);
+
+  const externalSignal = options.signal;
+  const onExternalAbort = () => controller.abort();
+  if (externalSignal) {
+    if (externalSignal.aborted) {
+      clearTimeout(timeoutId);
+      const abortErr = new Error('Request aborted');
+      abortErr.name = 'AbortError';
+      throw abortErr;
+    }
+    externalSignal.addEventListener('abort', onExternalAbort, { once: true });
+  }
 
   const headers = {
     'Content-Type': 'application/json',
@@ -127,15 +143,25 @@ async function request(path, options = {}) {
     };
   } catch (err) {
     clearTimeout(timeoutId);
+    if (externalSignal) {
+      externalSignal.removeEventListener('abort', onExternalAbort);
+    }
     if (err.name === 'AbortError') {
-      throw new ApiError('Request timed out. Please check your connection.', 408, 'TIMEOUT');
+      if (timedOut) {
+        throw new ApiError('Request timed out. Please check your connection.', 408, 'TIMEOUT');
+      }
+      throw err;
     }
     throw err;
+  } finally {
+    if (externalSignal) {
+      externalSignal.removeEventListener('abort', onExternalAbort);
+    }
   }
 }
 
 export const apiClient = {
-  get: (path, params) => {
+  get: (path, params, options = {}) => {
     let url = path;
     if (params) {
       const qs = new URLSearchParams();
@@ -147,7 +173,7 @@ export const apiClient = {
       const str = qs.toString();
       if (str) url += (url.includes('?') ? '&' : '?') + str;
     }
-    return request(url, { method: 'GET' });
+    return request(url, { ...options, method: 'GET' });
   },
   post: (path, body) =>
     request(path, {

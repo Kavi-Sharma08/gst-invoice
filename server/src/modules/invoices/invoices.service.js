@@ -1,4 +1,5 @@
 import { Invoice } from './invoices.model.js';
+import { Customer } from '../customers/customers.model.js';
 import { BusinessProfile } from '../business/business.model.js';
 import { getOwnedCustomer } from '../customers/customers.service.js';
 import { determineTaxType, calculateInvoiceTotal, getStateByCode } from './invoice-calculation.service.js';
@@ -181,6 +182,355 @@ export async function getInvoiceSummary(userId, { customerId = '' } = {}) {
     paid: Math.round(paid * 100) / 100,
     outstanding: Math.round(outstanding * 100) / 100,
     invoiceCount
+  };
+}
+
+function toIsoDate(year, monthIndexZeroBased, day) {
+  return `${year}-${String(monthIndexZeroBased + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+}
+
+function getMonthShortLabel(year, monthIndexZeroBased) {
+  return new Date(Date.UTC(year, monthIndexZeroBased, 1)).toLocaleDateString('en-IN', {
+    month: 'short',
+    timeZone: 'UTC'
+  });
+}
+
+function getRangeConfig(range, now = new Date()) {
+  // Use IST (Asia/Kolkata) calendar date for Indian GST business boundaries
+  const istParts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Kolkata',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit'
+  }).formatToParts(now);
+  const year = Number(istParts.find((p) => p.type === 'year').value);
+  const month = Number(istParts.find((p) => p.type === 'month').value) - 1; // 0-based
+
+  const fyStartYear = month >= 3 ? year : year - 1;
+  const fyEndYear = fyStartYear + 1;
+  const fyLabel = `FY ${fyStartYear}-${String(fyEndYear).slice(-2)}`;
+
+  if (range === 'this-month') {
+    const lastDay = new Date(year, month + 1, 0).getDate();
+    const prevMonthDate = new Date(year, month - 1, 1);
+    const prevLastDay = new Date(prevMonthDate.getFullYear(), prevMonthDate.getMonth() + 1, 0).getDate();
+
+    return {
+      range,
+      periodLabel: 'This month',
+      startDate: toIsoDate(year, month, 1),
+      endDate: toIsoDate(year, month, lastDay),
+      prevStartDate: toIsoDate(prevMonthDate.getFullYear(), prevMonthDate.getMonth(), 1),
+      prevEndDate: toIsoDate(prevMonthDate.getFullYear(), prevMonthDate.getMonth(), prevLastDay),
+      trendLabel: 'vs last month',
+      months: [{ ym: `${year}-${String(month + 1).padStart(2, '0')}`, label: getMonthShortLabel(year, month) }]
+    };
+  }
+
+  if (range === 'current-fy') {
+    const months = [];
+    for (let i = 0; i < 12; i++) {
+      const d = new Date(fyStartYear, 3 + i, 1);
+      months.push({
+        ym: `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`,
+        label: getMonthShortLabel(d.getFullYear(), d.getMonth())
+      });
+    }
+    return {
+      range,
+      periodLabel: fyLabel,
+      startDate: toIsoDate(fyStartYear, 3, 1),
+      endDate: toIsoDate(fyEndYear, 2, 31),
+      prevStartDate: null,
+      prevEndDate: null,
+      trendLabel: null,
+      months
+    };
+  }
+
+  if (range === 'all-time') {
+    const months = [];
+    for (let i = 5; i >= 0; i--) {
+      const d = new Date(year, month - i, 1);
+      months.push({
+        ym: `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`,
+        label: getMonthShortLabel(d.getFullYear(), d.getMonth())
+      });
+    }
+    return {
+      range,
+      periodLabel: 'All time',
+      startDate: null,
+      endDate: null,
+      prevStartDate: null,
+      prevEndDate: null,
+      trendLabel: null,
+      months
+    };
+  }
+
+  // Default: 'last-6-months'
+  const startD = new Date(year, month - 5, 1);
+  const lastDay = new Date(year, month + 1, 0).getDate();
+  const prevStartD = new Date(year, month - 11, 1);
+  const prevEndD = new Date(year, month - 5, 0);
+
+  const months = [];
+  for (let i = 5; i >= 0; i--) {
+    const d = new Date(year, month - i, 1);
+    months.push({
+      ym: `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`,
+      label: getMonthShortLabel(d.getFullYear(), d.getMonth())
+    });
+  }
+
+  return {
+    range: 'last-6-months',
+    periodLabel: 'Last 6 months',
+    startDate: toIsoDate(startD.getFullYear(), startD.getMonth(), 1),
+    endDate: toIsoDate(year, month, lastDay),
+    prevStartDate: toIsoDate(prevStartD.getFullYear(), prevStartD.getMonth(), 1),
+    prevEndDate: toIsoDate(prevEndD.getFullYear(), prevEndD.getMonth(), prevEndD.getDate()),
+    trendLabel: 'vs previous 6 months',
+    months
+  };
+}
+
+/**
+ * Authoritative MongoDB aggregation for the Dashboard across all 4 date ranges.
+ */
+export async function getDashboardData(userId, { range = 'last-6-months' } = {}, now = new Date()) {
+  const cfg = getRangeConfig(range, now);
+
+  const dateBoundsMatch =
+    cfg.startDate && cfg.endDate
+      ? { effectiveDate: { $gte: cfg.startDate, $lte: cfg.endDate } }
+      : {};
+
+  const prevBoundsMatch =
+    cfg.prevStartDate && cfg.prevEndDate
+      ? { effectiveDate: { $gte: cfg.prevStartDate, $lte: cfg.prevEndDate } }
+      : null;
+
+  const round2 = (n) => Math.round((Number(n || 0) + Number.EPSILON) * 100) / 100;
+
+  const [aggResult, customersCount] = await Promise.all([
+    Invoice.aggregate([
+      { $match: { userId } },
+      {
+        $addFields: {
+          effectiveDate: {
+            $cond: [
+              { $and: [{ $ne: ['$invoiceDate', null] }, { $ne: ['$invoiceDate', ''] }] },
+              { $substrBytes: ['$invoiceDate', 0, 10] },
+              { $dateToString: { format: '%Y-%m-%d', date: '$createdAt', timezone: 'Asia/Kolkata' } }
+            ]
+          },
+          effectiveTax: {
+            $cond: [
+              { $gt: [{ $ifNull: ['$totalTax', 0] }, 0] },
+              '$totalTax',
+              {
+                $add: [
+                  { $ifNull: ['$cgst', 0] },
+                  { $ifNull: ['$sgst', 0] },
+                  { $ifNull: ['$igst', 0] }
+                ]
+              }
+            ]
+          },
+          effectiveNet: { $ifNull: ['$netTotal', { $ifNull: ['$grandTotal', 0] }] }
+        }
+      },
+      {
+        $addFields: {
+          effectiveYm: { $substrBytes: ['$effectiveDate', 0, 7] }
+        }
+      },
+      {
+        $facet: {
+          periodKpis: [
+            { $match: dateBoundsMatch },
+            {
+              $group: {
+                _id: null,
+                taxableTurnover: {
+                  $sum: {
+                    $cond: [{ $ne: ['$status', 'Cancelled'] }, { $ifNull: ['$taxableAmount', 0] }, 0]
+                  }
+                },
+                cgstTotal: {
+                  $sum: {
+                    $cond: [{ $ne: ['$status', 'Cancelled'] }, { $ifNull: ['$cgst', 0] }, 0]
+                  }
+                },
+                sgstTotal: {
+                  $sum: {
+                    $cond: [{ $ne: ['$status', 'Cancelled'] }, { $ifNull: ['$sgst', 0] }, 0]
+                  }
+                },
+                igstTotal: {
+                  $sum: {
+                    $cond: [{ $ne: ['$status', 'Cancelled'] }, { $ifNull: ['$igst', 0] }, 0]
+                  }
+                },
+                gstTotal: {
+                  $sum: {
+                    $cond: [{ $ne: ['$status', 'Cancelled'] }, '$effectiveTax', 0]
+                  }
+                },
+                dueAmount: {
+                  $sum: {
+                    $cond: [{ $eq: ['$status', 'Issued'] }, '$effectiveNet', 0]
+                  }
+                },
+                issuedUnpaidCount: {
+                  $sum: {
+                    $cond: [{ $eq: ['$status', 'Issued'] }, 1, 0]
+                  }
+                },
+                invoicesCount: {
+                  $sum: {
+                    $cond: [{ $ne: ['$status', 'Cancelled'] }, 1, 0]
+                  }
+                }
+              }
+            }
+          ],
+          ...(prevBoundsMatch
+            ? {
+                prevPeriodKpis: [
+                  { $match: { ...prevBoundsMatch, status: { $ne: 'Cancelled' } } },
+                  {
+                    $group: {
+                      _id: null,
+                      taxableTurnover: { $sum: { $ifNull: ['$taxableAmount', 0] } }
+                    }
+                  }
+                ]
+              }
+            : {}),
+          monthlyChart: [
+            { $match: { ...dateBoundsMatch, status: { $ne: 'Cancelled' } } },
+            {
+              $group: {
+                _id: '$effectiveYm',
+                taxable: { $sum: { $ifNull: ['$taxableAmount', 0] } },
+                cgst: { $sum: { $ifNull: ['$cgst', 0] } },
+                sgst: { $sum: { $ifNull: ['$sgst', 0] } },
+                igst: { $sum: { $ifNull: ['$igst', 0] } },
+                totalTax: { $sum: '$effectiveTax' }
+              }
+            },
+            { $sort: { _id: 1 } }
+          ],
+          recentInvoices: [
+            { $match: dateBoundsMatch },
+            { $sort: { effectiveDate: -1, createdAt: -1 } },
+            { $limit: 5 },
+            {
+              $project: {
+                _id: 0,
+                id: { $toString: '$_id' },
+                invoiceNumber: 1,
+                status: 1,
+                invoiceDate: '$effectiveDate',
+                dueDate: 1,
+                customer: {
+                  id: { $ifNull: ['$customer.id', ''] },
+                  name: { $ifNull: ['$customer.name', 'Customer'] }
+                },
+                netTotal: '$effectiveNet',
+                grandTotal: '$effectiveNet'
+              }
+            }
+          ]
+        }
+      }
+    ]),
+    Customer.countDocuments({ userId, isArchived: { $ne: true } })
+  ]);
+
+  const facet = aggResult[0] || {};
+  const kpiRaw = facet.periodKpis?.[0] || {};
+  const prevRaw = facet.prevPeriodKpis?.[0] || {};
+
+  const taxableTurnover = round2(kpiRaw.taxableTurnover);
+  const cgstTotal = round2(kpiRaw.cgstTotal);
+  const sgstTotal = round2(kpiRaw.sgstTotal);
+  const igstTotal = round2(kpiRaw.igstTotal);
+  const gstTotal = round2(kpiRaw.gstTotal);
+  const dueAmount = round2(kpiRaw.dueAmount);
+  const issuedUnpaidCount = Number(kpiRaw.issuedUnpaidCount || 0);
+  const invoicesCount = Number(kpiRaw.invoicesCount || 0);
+
+  let trend = null;
+  const prevRev = round2(prevRaw.taxableTurnover);
+  if (cfg.trendLabel && taxableTurnover > 0 && prevRev > 0) {
+    const diffPct = ((taxableTurnover - prevRev) / prevRev) * 100;
+    trend = {
+      pct: Math.abs(diffPct).toFixed(1),
+      isPositive: diffPct >= 0,
+      label: cfg.trendLabel
+    };
+  }
+
+  // Map monthly buckets
+  const chartMap = new Map((facet.monthlyChart || []).map((m) => [m._id, m]));
+  let buckets = cfg.months;
+
+  // For 'all-time', if there are months outside the default 6-month window, use all distinct months up to 12
+  if (cfg.range === 'all-time' && (facet.monthlyChart || []).length > 0) {
+    const rawMonths = facet.monthlyChart.slice(-12);
+    buckets = rawMonths.map((m) => {
+      const [yStr, mStr] = String(m._id).split('-');
+      const yNum = Number(yStr);
+      const mNum = Number(mStr) - 1;
+      return {
+        ym: m._id,
+        label: !isNaN(yNum) && !isNaN(mNum) ? getMonthShortLabel(yNum, mNum) : m._id
+      };
+    });
+  }
+
+  const monthLabels = buckets.map((b) => b.label);
+  const taxableData = buckets.map((b) => round2(chartMap.get(b.ym)?.taxable));
+  const totalTaxData = buckets.map((b) => round2(chartMap.get(b.ym)?.totalTax));
+  const cgstSgstData = buckets.map((b) =>
+    round2((chartMap.get(b.ym)?.cgst || 0) + (chartMap.get(b.ym)?.sgst || 0))
+  );
+  const igstData = buckets.map((b) => round2(chartMap.get(b.ym)?.igst));
+
+  return {
+    range: cfg.range,
+    periodLabel: cfg.periodLabel,
+    dateBounds: {
+      start: cfg.startDate,
+      end: cfg.endDate
+    },
+    kpis: {
+      taxableTurnover,
+      gstTotal,
+      cgstTotal,
+      sgstTotal,
+      igstTotal,
+      dueAmount,
+      issuedUnpaidCount,
+      customersCount,
+      invoicesCount,
+      hasIssuedInvoices: issuedUnpaidCount > 0 || invoicesCount > 0,
+      allTaxZero: cgstTotal === 0 && sgstTotal === 0 && igstTotal === 0,
+      trend
+    },
+    chart: {
+      monthLabels,
+      taxableData,
+      totalTaxData,
+      cgstSgstData,
+      igstData
+    },
+    recentInvoices: facet.recentInvoices || []
   };
 }
 

@@ -3,6 +3,7 @@ import { env } from '../../config/env.js';
 import { logger } from '../logging/logger.js';
 
 let cachedConnection = null;
+let connectionPromise = null;
 
 /**
  * Connects to MongoDB with connection pooling and caching.
@@ -14,23 +15,34 @@ export async function connectDB() {
     return cachedConnection;
   }
 
-  try {
-    const opts = {
-      maxPoolSize: 10,
-      minPoolSize: 2,
-      serverSelectionTimeoutMS: 5000,
-      socketTimeoutMS: 45000,
-      bufferCommands: false
-    };
-
-    logger.info('Connecting to MongoDB...', { uri: env.MONGODB_URI.replace(/\/\/([^:]+):([^@]+)@/, '//$1:***@') });
-    cachedConnection = await mongoose.connect(env.MONGODB_URI, opts);
-    logger.info('MongoDB connected successfully');
-    return cachedConnection;
-  } catch (err) {
-    logger.error('MongoDB connection failed', { error: err.message });
-    throw err;
+  if (connectionPromise) {
+    return connectionPromise;
   }
+
+  const opts = {
+    maxPoolSize: 10,
+    minPoolSize: 2,
+    serverSelectionTimeoutMS: 5000,
+    socketTimeoutMS: 45000,
+    bufferCommands: false
+  };
+
+  logger.info('Connecting to MongoDB...', { uri: env.MONGODB_URI.replace(/\/\/([^:]+):([^@]+)@/, '//$1:***@') });
+  connectionPromise = mongoose
+    .connect(env.MONGODB_URI, opts)
+    .then((conn) => {
+      cachedConnection = conn;
+      connectionPromise = null;
+      logger.info('MongoDB connected successfully');
+      return conn;
+    })
+    .catch((err) => {
+      connectionPromise = null;
+      logger.error('MongoDB connection failed', { error: err.message });
+      throw err;
+    });
+
+  return connectionPromise;
 }
 
 /**

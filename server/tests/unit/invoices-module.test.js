@@ -4,6 +4,7 @@ import {
   escapeRegex,
   createDraftInvoice,
   getInvoiceById,
+  getDashboardData,
   issueInvoice,
   updateDraftInvoice,
   deleteDraftInvoice,
@@ -444,6 +445,136 @@ describe('Invoices Module Server Rules & Business Logic', () => {
       expect(dup.shipTo.name).toBe('Depot 2');
       expect(dup.transport.transport).toBe('SELF');
       expect(dup.items[0].unit).toBe('Box');
+    });
+  });
+
+  describe('Dashboard aggregation API (getDashboardData)', () => {
+    it('computes all 4 ranges accurately, excludes Cancelled invoices, and isolates by userId', async () => {
+      const userA = 'test_user_dash_a';
+      const userB = 'test_user_dash_b';
+      const fixedNow = new Date('2026-12-08T12:00:00Z');
+
+      await Invoice.deleteMany({ userId: { $in: [userA, userB] } });
+      await Invoice.create([
+        // Current month (Dec 2026) - Issued
+        {
+          userId: userA,
+          invoiceNumber: 'D/001',
+          invoiceDate: '2026-12-05',
+          status: 'Issued',
+          taxType: 'INTRA',
+          taxableAmount: 1000,
+          cgst: 90,
+          sgst: 90,
+          igst: 0,
+          totalTax: 180,
+          grandTotal: 1180,
+          netTotal: 1180,
+          items: [{ description: 'A', quantity: 1, rate: 1000, gstRate: 18 }]
+        },
+        // Previous month (Nov 2026) - Paid
+        {
+          userId: userA,
+          invoiceNumber: 'D/002',
+          invoiceDate: '2026-11-10',
+          status: 'Paid',
+          taxType: 'INTER',
+          taxableAmount: 500,
+          cgst: 0,
+          sgst: 0,
+          igst: 90,
+          totalTax: 90,
+          grandTotal: 590,
+          netTotal: 590,
+          items: [{ description: 'B', quantity: 1, rate: 500, gstRate: 18 }]
+        },
+        // Cancelled in Dec 2026 (must be excluded from revenue & tax)
+        {
+          userId: userA,
+          invoiceNumber: 'D/003',
+          invoiceDate: '2026-12-06',
+          status: 'Cancelled',
+          taxType: 'INTRA',
+          taxableAmount: 9999,
+          cgst: 900,
+          sgst: 900,
+          totalTax: 1800,
+          grandTotal: 11799,
+          netTotal: 11799,
+          items: [{ description: 'C', quantity: 1, rate: 9999, gstRate: 18 }]
+        },
+        // Earlier in FY 2026-27 (May 2026 - outside last 6 months from Dec, inside current FY)
+        {
+          userId: userA,
+          invoiceNumber: 'D/004',
+          invoiceDate: '2026-05-15',
+          status: 'Paid',
+          taxType: 'INTRA',
+          taxableAmount: 2000,
+          cgst: 180,
+          sgst: 180,
+          totalTax: 360,
+          grandTotal: 2360,
+          netTotal: 2360,
+          items: [{ description: 'D', quantity: 1, rate: 2000, gstRate: 18 }]
+        },
+        // Prior FY (Jan 2026 - only in all-time)
+        {
+          userId: userA,
+          invoiceNumber: 'D/005',
+          invoiceDate: '2026-01-20',
+          status: 'Paid',
+          taxType: 'INTRA',
+          taxableAmount: 3000,
+          cgst: 270,
+          sgst: 270,
+          totalTax: 540,
+          grandTotal: 3540,
+          netTotal: 3540,
+          items: [{ description: 'E', quantity: 1, rate: 3000, gstRate: 18 }]
+        },
+        // Other user's invoice (must never leak into userA)
+        {
+          userId: userB,
+          invoiceNumber: 'B/001',
+          invoiceDate: '2026-12-05',
+          status: 'Issued',
+          taxType: 'INTRA',
+          taxableAmount: 50000,
+          totalTax: 9000,
+          grandTotal: 59000,
+          netTotal: 59000,
+          items: [{ description: 'Other', quantity: 1, rate: 50000, gstRate: 18 }]
+        }
+      ]);
+
+      const thisMonth = await getDashboardData(userA, { range: 'this-month' }, fixedNow);
+      expect(thisMonth.kpis.taxableTurnover).toBe(1000);
+      expect(thisMonth.kpis.gstTotal).toBe(180);
+      expect(thisMonth.kpis.dueAmount).toBe(1180);
+      expect(thisMonth.kpis.issuedUnpaidCount).toBe(1);
+      expect(thisMonth.kpis.trend).toMatchObject({ pct: '100.0', isPositive: true, label: 'vs last month' });
+      expect(thisMonth.chart.monthLabels).toEqual(['Dec']);
+
+      const last6 = await getDashboardData(userA, { range: 'last-6-months' }, fixedNow);
+      expect(last6.kpis.taxableTurnover).toBe(1500);
+      expect(last6.kpis.gstTotal).toBe(270);
+      expect(last6.chart.monthLabels).toHaveLength(6);
+
+      const fy = await getDashboardData(userA, { range: 'current-fy' }, fixedNow);
+      expect(fy.periodLabel).toBe('FY 2026-27');
+      expect(fy.kpis.taxableTurnover).toBe(3500); // May + Nov + Dec
+      expect(fy.chart.monthLabels).toHaveLength(12);
+
+      const allTime = await getDashboardData(userA, { range: 'all-time' }, fixedNow);
+      expect(allTime.kpis.taxableTurnover).toBe(6500); // Jan + May + Nov + Dec
+
+      const emptyUser = await getDashboardData('test_user_empty', { range: 'this-month' }, fixedNow);
+      expect(emptyUser.kpis.taxableTurnover).toBe(0);
+      expect(emptyUser.kpis.gstTotal).toBe(0);
+      expect(emptyUser.recentInvoices).toEqual([]);
+
+      await Invoice.deleteMany({ userId: { $in: [userA, userB] } });
     });
   });
 });

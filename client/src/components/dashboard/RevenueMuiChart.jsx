@@ -80,7 +80,7 @@ export function RevenueMuiChart({
             color: 'var(--accent)',
             curve: 'natural',
             area: true,
-            showMark: ({ index }) => index === mainData.length - 1,
+            showMark: ({ index }) => mainData.length === 1 || index === mainData.length - 1,
             valueFormatter: (v) => formatINR(v)
           },
           {
@@ -89,7 +89,7 @@ export function RevenueMuiChart({
             label: secondaryLabel,
             color: 'var(--muted)',
             curve: 'natural',
-            showMark: ({ index }) => index === secondaryData.length - 1,
+            showMark: ({ index }) => secondaryData.length === 1 || index === secondaryData.length - 1,
             valueFormatter: (v) => formatINR(v)
           }
         ]}

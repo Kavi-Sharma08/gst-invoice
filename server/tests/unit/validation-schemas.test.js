@@ -1,6 +1,7 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { invoiceCreateSchema } from '../../src/modules/invoices/invoices.schema.js';
 import { calculateInvoiceTotal } from '../../src/modules/invoices/invoice-calculation.service.js';
+import { validate } from '../../src/middleware/validate.js';
 
 describe('Validation Schemas & Security Protection', () => {
   describe('invoice creation schema', () => {
@@ -117,6 +118,24 @@ describe('Validation Schemas & Security Protection', () => {
       expect(verified.totalTax).toBe(180);
       expect(verified.grandTotal).toBe(1180);
       expect(verified.netTotal).toBe(1180);
+    });
+  });
+
+  describe('validate middleware (Zod v4 issues compatibility)', () => {
+    it('passes structured 400 AppError with fields instead of throwing on result.error.errors', () => {
+      const middleware = validate(invoiceCreateSchema, 'body');
+      const req = { body: { items: [] } };
+      const res = {};
+      const next = vi.fn();
+
+      middleware(req, res, next);
+      expect(next).toHaveBeenCalledTimes(1);
+      const err = next.mock.calls[0][0];
+      expect(err).toBeDefined();
+      expect(err.statusCode).toBe(400);
+      expect(err.code).toBe('VALIDATION_ERROR');
+      expect(err.isOperational).toBe(true);
+      expect(err.fields).toHaveProperty('items');
     });
   });
 });

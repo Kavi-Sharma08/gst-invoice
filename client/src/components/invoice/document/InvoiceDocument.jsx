@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import { useMemo } from 'react';
 import {
   INVOICE_DOC_COLUMNS,
   INVOICE_DOC_FONT,

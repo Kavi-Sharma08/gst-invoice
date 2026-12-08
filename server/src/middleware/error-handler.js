@@ -34,8 +34,22 @@ export function errorHandler(err, req, res, next) {
 
   if (statusCode >= 500) {
     logger.error('Unhandled Server Error', {
+      requestId: req.requestId,
+      userId: req.user?.id,
+      statusCode,
+      code: errorCode,
       message: err.message,
       stack: env.NODE_ENV === 'development' ? err.stack : undefined,
+      path: req.originalUrl,
+      method: req.method
+    });
+  } else if (statusCode >= 400) {
+    logger.warn('Request Error', {
+      requestId: req.requestId,
+      userId: req.user?.id,
+      statusCode,
+      code: errorCode,
+      message: error.message,
       path: req.originalUrl,
       method: req.method
     });

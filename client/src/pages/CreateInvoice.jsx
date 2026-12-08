@@ -23,15 +23,14 @@ import React, {
 import { useParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import {
-  ArrowLeft, Trash2, Plus, Printer, Download, Save,
-  ChevronDown, Sparkles, AlertCircle, Eye, X
+  ArrowLeft, Trash2, Plus, Download, Save,
+  ChevronDown, AlertCircle, Eye, X, CheckCircle2
 } from 'lucide-react';
 
 import { useAuth }          from '@/features/auth';
 import { invoicesApi }      from '../api/invoices.api';
 import { businessApi }      from '../api/business.api';
 import { customersApi }     from '../api/customers.api';
-import { productsApi }      from '../api/products.api';
 import { CustomerDrawer }   from '../components/customer/CustomerDrawer';
 
 import { determineTaxType, calculateInvoiceTotal } from '../gst/calculateGST';
@@ -41,7 +40,6 @@ import { getTodayInputDate, formatDate }            from '../utils/date';
 import { formatCurrency, numberToWords }            from '../utils/currency';
 import { INDIAN_STATES }                            from '../gst/taxRules';
 import { useAppNavigate }                           from '../utils/navigation';
-import { ProductPickerModal }                       from '../components/invoice/ProductPickerModal';
 import { normalizeCustomerType, getCustomerTypeLabel } from '../utils/customer';
 import { useDebounce }                               from '../utils/useDebounce';
 import { useUnsavedChanges, useNavigationBlocker }  from '../utils/useUnsavedChanges';
@@ -534,7 +532,7 @@ function ItemRow({ item, idx, totalRows, errors, onChange, onRemove }) {
 }
 
 // ── TotalsPanel (Summary Card) ────────────────────────────────────────────────
-function TotalsPanel({ calc, isInterState, isInvoiceEmpty, onPrint, onDownloadPdf, onFullPreview }) {
+function TotalsPanel({ calc, isInterState, isInvoiceEmpty, onDownloadPdf, onFullPreview }) {
   const taxRows = isInterState
     ? [{ label: 'IGST', value: calc.igst ?? 0 }]
     : [
@@ -582,17 +580,14 @@ function TotalsPanel({ calc, isInterState, isInvoiceEmpty, onPrint, onDownloadPd
         </p>
       )}
 
-      {/* Export actions: Print & PDF disabled when invoice is empty */}
-      <div className="grid grid-cols-2 gap-2 pt-2">
-        <Button variant="secondary" size="sm" onClick={onPrint} disabled={isInvoiceEmpty}>
-          <Printer className="w-3.5 h-3.5" /> Print
-        </Button>
-        <Button variant="secondary" size="sm" onClick={onDownloadPdf} disabled={isInvoiceEmpty}>
-          <Download className="w-3.5 h-3.5" /> PDF
+      {/* Export action: Download PDF disabled when invoice is empty */}
+      <div className="pt-2">
+        <Button variant="secondary" size="sm" className="w-full" onClick={onDownloadPdf} disabled={isInvoiceEmpty}>
+          <Download className="w-3.5 h-3.5" /> Download PDF
         </Button>
       </div>
 
-      {/* Single "Full preview" button under Print / PDF */}
+      {/* Single "Full preview" button */}
       <Button
         variant="secondary"
         size="sm"
@@ -624,11 +619,12 @@ export function CreateInvoice({ invoiceId: propInvoiceId, onNavigate: propOnNavi
   // Start as loading only while auth is still resolving; once auth is ready,
   // loadSetupData sets it back to true then false when done.
   const [loading,            setLoading]           = useState(true);
+  const [loadError,          setLoadError]         = useState('');
   const [saving,             setSaving]            = useState(false);
+  const [saveSuccess,        setSaveSuccess]       = useState('');
   const [showPreviewModal,   setShowPreviewModal]  = useState(false);
   const [errors,             setErrors]            = useState({});
   const [showContactDetails, setShowContactDetails]= useState(false);
-  const [showProductPicker,  setShowProductPicker] = useState(false);
   const [noticeDismissed,    setNoticeDismissed]   = useState(false);
   const [customerDrawerOpen, setCustomerDrawerOpen]= useState(false);
   const [customerDrawerName, setCustomerDrawerName]= useState('');
@@ -817,7 +813,7 @@ export function CreateInvoice({ invoiceId: propInvoiceId, onNavigate: propOnNavi
       if (loadedValues) setBaseline(loadedValues);
     } catch (err) {
       console.error(err);
-      setErrors({ global: err.message || 'Failed to load editor.' });
+      setLoadError(err.message || 'Failed to load editor.');
     } finally {
       setLoading(false);
     }
@@ -919,21 +915,15 @@ export function CreateInvoice({ invoiceId: propInvoiceId, onNavigate: propOnNavi
     setItems(prev => prev.filter((_, i) => i !== idx));
   };
 
-  const handleSelectProduct = prod => {
-    const newItem = {
-      description: prod.name ? `${prod.name}${prod.description ? `\n${prod.description}` : ''}` : '',
-      hsnSac: prod.hsnSac || '', quantity: '1', unit: prod.unit || 'Nos',
-      rate: String(prod.rate ?? prod.unitPrice ?? 0), discount: 0, gstRate: prod.gstRate ?? 18,
-    };
-    if (items.length === 1 && !items[0].description && !items[0].rate) setItems([newItem]);
-    else setItems(prev => [...prev, newItem]);
-  };
-
   // Payload
   const buildPayload = (targetStatus = status) => ({
     invoiceNumber: invoiceNumber.trim(), invoiceDate, dueDate, status: targetStatus,
     customerId: selectedCustomerId ? (isNaN(selectedCustomerId) ? selectedCustomerId : Number(selectedCustomerId)) : null,
-    customer: customerData, business: business || {}, placeOfSupply: effectivePos, taxType,
+    customer: {
+      ...customerData,
+      name: customerData.name?.trim() || (targetStatus === 'Draft' ? 'Walk-in Customer' : ''),
+    },
+    business: business || {}, placeOfSupply: effectivePos, taxType,
     reverseCharge,
     shipTo: shipSameAsBilling ? { name: '', address: '', gstin: '', state: '' } : shipTo,
     transport,
@@ -981,10 +971,12 @@ export function CreateInvoice({ invoiceId: propInvoiceId, onNavigate: propOnNavi
 
   // Actions
   const handleSave = async targetStatus => {
+    if (saving) return;
     if (!validateForm(targetStatus === 'Draft')) return;
     try {
       setSaving(true);
       setErrors({});
+      setSaveSuccess('');
       const payload = buildPayload(targetStatus);
       let savedId   = invoiceId;
 
@@ -1000,23 +992,33 @@ export function CreateInvoice({ invoiceId: propInvoiceId, onNavigate: propOnNavi
         await invoicesApi.issue(savedId);
       }
 
-      // Reset dirty state — navigate to details
+      // Reset dirty state, show confirmation, and navigate to details
       resetBaseline(invoiceFormValues);
       markSaved();
+      setSaveSuccess(
+        targetStatus === 'Issued'
+          ? 'Invoice issued successfully.'
+          : 'Draft saved successfully.'
+      );
       bypassNavRef.current = true;
-      onNavigate('invoice-details', savedId);
+      setTimeout(() => {
+        onNavigate('invoice-details', savedId);
+      }, 450);
     } catch (err) {
       console.error('Invoice save failed:', err);
       if (err.fields && typeof err.fields === 'object' && Object.keys(err.fields).length > 0) {
         // Map 422 and 400 server validation errors directly to form fields
-        setErrors(err.fields);
+        setErrors({
+          ...err.fields,
+          global: err.message || 'Please fix the highlighted fields before saving.',
+        });
         const firstKey = Object.keys(err.fields)[0];
         if (firstKey) {
           const el = document.getElementById(firstKey.replace(/\./g, '-')) || document.getElementById(firstKey);
           el?.focus();
         }
       } else {
-        setErrors({ global: err.message || 'Failed to save invoice.' });
+        setErrors({ global: err.message || 'Failed to save invoice. Please try again.' });
       }
     } finally {
       setSaving(false);
@@ -1051,17 +1053,17 @@ export function CreateInvoice({ invoiceId: propInvoiceId, onNavigate: propOnNavi
     );
   }
 
-  if (errors.global) {
+  if (loadError) {
     return (
       <div className="min-h-[60vh] flex flex-col items-center justify-center gap-4 bg-bg text-text px-4">
         <div className="flex items-center gap-2 text-danger">
           <AlertCircle className="w-5 h-5 shrink-0" />
-          <p className="text-sm font-medium">{errors.global}</p>
+          <p className="text-sm font-medium">{loadError}</p>
         </div>
         <button
           type="button"
-          onClick={() => { setErrors({}); setLoading(true); loadSetupData(); }}
-          className="text-sm px-4 py-2 rounded-lg border border-border bg-surface hover:bg-border transition-colors cursor-pointer"
+          onClick={() => { setLoadError(''); setLoading(true); loadSetupData(); }}
+          className="text-sm px-4 py-2 rounded-lg border border-border bg-surface hover:bg-surface-hover transition-colors cursor-pointer"
         >
           Retry
         </button>
@@ -1198,10 +1200,26 @@ export function CreateInvoice({ invoiceId: propInvoiceId, onNavigate: propOnNavi
 
       {/* ══ NOTICES & ERRORS (Reduced vertical gap) ═══════════════════════════ */}
       <div className="mx-auto max-w-screen-xl px-4 sm:px-6 space-y-2 mt-2.5">
+        {saveSuccess && (
+          <div className="flex items-center gap-2 rounded-lg border border-[#ABEFC6] bg-[var(--success-bg)] px-4 py-2.5 text-sm text-[var(--success)]">
+            <CheckCircle2 className="w-4 h-4 shrink-0" />
+            <span>{saveSuccess}</span>
+          </div>
+        )}
         {errors.global && (
-          <div className="flex items-center gap-2 rounded-lg border border-danger bg-surface px-4 py-2.5 text-sm text-danger">
-            <AlertCircle className="w-4 h-4 shrink-0" />
-            {errors.global}
+          <div className="flex items-center justify-between gap-2 rounded-lg border border-[#FECDCA] bg-[var(--danger-bg)] px-4 py-2.5 text-sm text-danger">
+            <div className="flex items-center gap-2">
+              <AlertCircle className="w-4 h-4 shrink-0" />
+              <span>{errors.global}</span>
+            </div>
+            <button
+              type="button"
+              onClick={() => setErrors(p => ({ ...p, global: null }))}
+              className="p-1 text-danger hover:opacity-75 cursor-pointer shrink-0"
+              aria-label="Dismiss error"
+            >
+              <X className="w-4 h-4" />
+            </button>
           </div>
         )}
         {missingBizInfo && !noticeDismissed && (
@@ -1521,18 +1539,7 @@ export function CreateInvoice({ invoiceId: propInvoiceId, onNavigate: propOnNavi
 
               {/* 2. ITEMS SECTION */}
               <div className="space-y-4">
-                <SectionHeading
-                  action={
-                    <button
-                      type="button"
-                      onClick={() => setShowProductPicker(true)}
-                      className="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg border border-border bg-surface hover:bg-border text-xs font-medium text-text transition-colors cursor-pointer"
-                    >
-                      <Sparkles className="w-3.5 h-3.5 text-accent" />
-                      <span>Pick from catalog</span>
-                    </button>
-                  }
-                >
+                <SectionHeading>
                   Items
                 </SectionHeading>
 
@@ -1586,6 +1593,29 @@ export function CreateInvoice({ invoiceId: propInvoiceId, onNavigate: propOnNavi
               </div>
 
             </div>
+
+            {/* ── INLINE FULL INVOICE PREVIEW ──────────────────────────────── */}
+            <div className="mt-6 bg-surface rounded-xl border border-border p-4 sm:p-6 space-y-4">
+              <div className="flex items-center justify-between gap-3">
+                <div>
+                  <h2 className="text-[15px] font-semibold text-text tracking-tight">Invoice Preview</h2>
+                  <p className="text-xs text-muted">Live preview matching the downloaded PDF</p>
+                </div>
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onClick={handleDownloadPdf}
+                  disabled={isInvoiceEmpty}
+                >
+                  <Download className="w-3.5 h-3.5" /> Download PDF
+                </Button>
+              </div>
+              <div className="rounded-xl border border-border bg-white p-4 sm:p-6 shadow-[var(--shadow-card)] overflow-x-auto">
+                <div className="min-w-[680px] sm:min-w-0">
+                  <InvoiceDocument invoice={buildPayload()} />
+                </div>
+              </div>
+            </div>
           </div>
 
           {/* ── SUMMARY COLUMN (360px in grid, no extra margin or max-width) ── */}
@@ -1594,7 +1624,6 @@ export function CreateInvoice({ invoiceId: propInvoiceId, onNavigate: propOnNavi
               calc={calc}
               isInterState={isInterState}
               isInvoiceEmpty={isInvoiceEmpty}
-              onPrint={() => window.print()}
               onDownloadPdf={handleDownloadPdf}
               onFullPreview={() => setShowPreviewModal(true)}
             />
@@ -1624,13 +1653,10 @@ export function CreateInvoice({ invoiceId: propInvoiceId, onNavigate: propOnNavi
       {/* ══ PREVIEW MODAL ═════════════════════════════════════════════════════ */}
       {showPreviewModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 bg-[var(--backdrop)] backdrop-blur-xs">
-          <div className="w-full max-w-4xl max-h-[94vh] flex flex-col rounded-xl bg-bg border border-border shadow-[var(--shadow-elevated)] overflow-hidden print-page">
-            <div className="no-print flex items-center justify-between px-4 sm:px-6 py-3 bg-surface border-b border-border shrink-0">
+          <div className="w-full max-w-4xl max-h-[94vh] flex flex-col rounded-xl bg-bg border border-border shadow-[var(--shadow-elevated)] overflow-hidden">
+            <div className="flex items-center justify-between px-4 sm:px-6 py-3 bg-surface border-b border-border shrink-0">
               <span className="text-sm font-semibold text-text">Invoice Preview</span>
               <div className="flex items-center gap-2">
-                <Button variant="secondary" size="sm" onClick={() => window.print()}>
-                  <Printer className="w-3.5 h-3.5" /> Print
-                </Button>
                 <Button variant="primary" size="sm" onClick={handleDownloadPdf}>
                   <Download className="w-3.5 h-3.5" /> Download PDF
                 </Button>
@@ -1644,8 +1670,8 @@ export function CreateInvoice({ invoiceId: propInvoiceId, onNavigate: propOnNavi
                 </button>
               </div>
             </div>
-            <div className="p-4 sm:p-6 overflow-y-auto flex-1 print-page">
-              <div className="rounded-xl border border-border bg-white p-4 sm:p-8 shadow-[var(--shadow-card)] overflow-x-auto max-w-[850px] mx-auto print-page">
+            <div className="p-4 sm:p-6 overflow-y-auto flex-1">
+              <div className="rounded-xl border border-border bg-white p-4 sm:p-8 shadow-[var(--shadow-card)] overflow-x-auto max-w-[850px] mx-auto">
                 <div className="min-w-[680px] sm:min-w-0">
                   <InvoiceDocument invoice={buildPayload()} />
                 </div>
@@ -1653,14 +1679,6 @@ export function CreateInvoice({ invoiceId: propInvoiceId, onNavigate: propOnNavi
             </div>
           </div>
         </div>
-      )}
-
-      {/* ══ PRODUCT PICKER MODAL ═════════════════════════════════════════════ */}
-      {showProductPicker && (
-        <ProductPickerModal
-          onSelect={prod => { handleSelectProduct(prod); setShowProductPicker(false); }}
-          onClose={() => setShowProductPicker(false)}
-        />
       )}
 
       {/* ══ QUICK-ADD CUSTOMER DRAWER ════════════════════════════════════════ */}

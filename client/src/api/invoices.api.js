@@ -6,6 +6,7 @@ export const invoiceQueryKeys = {
   list: (filters) => ['invoices', 'list', filters],
   counts: (filters) => ['invoices', 'counts', filters],
   summary: (customerId) => ['invoices', 'summary', customerId || 'all'],
+  dashboard: (range) => ['invoices', 'dashboard', range || 'last-6-months'],
   detail: (id) => ['invoices', 'detail', id],
   nextNumber: () => ['invoices', 'nextNumber']
 };
@@ -16,6 +17,7 @@ export const invoicesApi = {
   getCounts: (params) => apiClient.get('/invoices/counts', params),
   getSummary: (customerId) =>
     apiClient.get('/invoices/summary', customerId ? { customerId } : undefined),
+  getDashboard: (params, options) => apiClient.get('/invoices/dashboard', params, options),
   getNextNumber: () => apiClient.get('/invoices/next-number'),
   get: (id) => apiClient.get(`/invoices/${id}`),
 
@@ -28,10 +30,6 @@ export const invoicesApi = {
   markPaid: (id) => apiClient.post(`/invoices/${id}/mark-paid`, {}),
   markUnpaid: (id) => apiClient.post(`/invoices/${id}/mark-unpaid`, {}),
   duplicate: (id) => apiClient.post(`/invoices/${id}/duplicate`, {}),
-
-  // Email endpoints
-  sendEmail: (id, data) => apiClient.post(`/invoices/${id}/email`, data),
-  getEmailStatus: (id) => apiClient.get(`/invoices/${id}/email-status`),
 
   // Backwards compatibility aliases
   create: (data) => apiClient.post('/invoices', data),

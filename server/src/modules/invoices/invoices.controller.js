@@ -23,6 +23,11 @@ export const getSummary = asyncHandler(async (req, res) => {
   return sendItem(res, summary);
 });
 
+export const getDashboard = asyncHandler(async (req, res) => {
+  const dashboard = await invoiceService.getDashboardData(req.user.id, req.query);
+  return sendItem(res, dashboard);
+});
+
 export const getNextNumber = asyncHandler(async (req, res) => {
   const business = await BusinessProfile.findOne({ userId: req.user.id });
   const prefix = business?.invoiceSettings?.invoicePrefix;

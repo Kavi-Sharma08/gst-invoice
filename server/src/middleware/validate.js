@@ -10,18 +10,21 @@ export function validate(schema, target = 'body') {
   return (req, res, next) => {
     const result = schema.safeParse(req[target]);
     if (!result.success) {
-      const details = result.error.errors.map((err) => ({
+      const issues = result.error?.issues || result.error?.errors || [];
+      const details = issues.map((err) => ({
         path: err.path.join('.'),
         message: err.message
       }));
       const fields = {};
-      result.error.errors.forEach((err) => {
+      issues.forEach((err) => {
         const key = err.path.join('.');
         if (key && !fields[key]) {
           fields[key] = err.message;
         }
       });
-      return next(new AppError('Validation failed', 400, 'VALIDATION_ERROR', details, fields));
+      const firstMsg = details[0]?.message;
+      const summary = firstMsg ? `Validation failed: ${firstMsg}` : 'Validation failed';
+      return next(new AppError(summary, 400, 'VALIDATION_ERROR', details, fields));
     }
     // req.query and req.params are read-only getters in some Node/router versions;
     // mutate their properties in-place rather than replacing the reference.

@@ -17,36 +17,30 @@
  *  - TanStack Query invalidation across detail, list, counts, summary, and customers/list.
  */
 
-import React, { useState, useEffect, useRef, useMemo } from 'react';
+import { useState } from 'react';
 import { useParams, useLocation, useNavigate, Link, Navigate, useSearchParams } from 'react-router-dom';
 import { PATHS } from '@/app/routes/paths';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import {
   ArrowLeft,
   Download,
-  Printer,
   Edit3,
   Copy,
   Trash2,
   CheckCircle2,
-  Mail,
   XCircle,
   RefreshCw,
-  X,
   AlertCircle,
-  FileText,
-  Clock,
-  ExternalLink
+  FileText
 } from 'lucide-react';
 
 import { useAuth } from '@/features/auth';
 import { invoicesApi, invoiceQueryKeys } from '../api/invoices.api';
 import { customerQueryKeys } from '../api/customers.api';
-import { formatCurrency, numberToWords } from '../utils/currency';
+import { formatCurrency } from '../utils/currency';
 import { formatDate } from '../utils/date';
 import { formatDDMMYYYY, StatusBadge } from '../components/invoice/InvoicesTable';
 import { getStateByName, getStateByCode } from '../gst/taxRules';
-import { getCustomerTypeLabel } from '../utils/customer';
 import { useAppNavigate } from '../utils/navigation';
 import { PageHeader } from '../components/layout/PageHeader';
 import { Button } from '../components/invoice/InvoiceEditorUI';
@@ -62,7 +56,7 @@ export function InvoiceDetails({ invoiceId: propInvoiceId, onNavigate: propOnNav
   const appNavigate = useAppNavigate();
   const onNavigate = propOnNavigate || appNavigate;
   const invoiceId = propInvoiceId || params.id;
-  const { isLoaded, isSignedIn, isAuthenticated } = useAuth();
+  const { isLoaded, isSignedIn } = useAuth();
   const queryClient = useQueryClient();
 
   // Allow view mode override via ?view=true (otherwise drafts redirect to editor)
@@ -74,19 +68,6 @@ export function InvoiceDetails({ invoiceId: propInvoiceId, onNavigate: propOnNav
     loading: false,
     error: ''
   });
-
-  // Email modal state
-  const [isEmailModalOpen, setIsEmailModalOpen] = useState(false);
-  const [emailForm, setEmailForm] = useState({
-    recipientEmail: '',
-    recipientName: '',
-    subject: '',
-    message: ''
-  });
-  const [isSendingEmail, setIsSendingEmail] = useState(false);
-  const [emailFeedback, setEmailFeedback] = useState(null);
-  const [deliveryStatus, setDeliveryStatus] = useState(null);
-  const pollingRef = useRef(null);
 
   // TanStack Query for invoice details
   const {
@@ -101,57 +82,6 @@ export function InvoiceDetails({ invoiceId: propInvoiceId, onNavigate: propOnNav
   });
 
   const invoice = invoiceRes?.data || null;
-
-  // Sync emailForm and deliveryStatus
-  useEffect(() => {
-    if (invoice) {
-      setEmailForm({
-        recipientEmail: invoice.customer?.email || '',
-        recipientName: invoice.customer?.name || '',
-        subject: `Invoice ${invoice.invoiceNumber || 'Draft'} from ${invoice.business?.businessName || 'Business'}`,
-        message: `Dear ${invoice.customer?.name || 'Customer'},\n\nPlease find attached details for Tax Invoice ${invoice.invoiceNumber || 'Draft'}.\nTotal Amount: ₹${Number(invoice.netTotal ?? invoice.grandTotal ?? 0).toFixed(2)}.\n\nThank you for your business!`
-      });
-
-      if (invoice.emailDeliveryStatus && invoice.emailDeliveryStatus !== 'NOT_QUEUED') {
-        setDeliveryStatus({
-          status: invoice.emailDeliveryStatus,
-          recipientEmail: invoice.emailLastSentTo,
-          sentAt: invoice.emailLastSentAt
-        });
-      }
-    }
-  }, [invoice]);
-
-  // Tab-visibility-aware email polling
-  useEffect(() => {
-    const isPending = deliveryStatus && ['PENDING', 'PROCESSING', 'RETRY_SCHEDULED'].includes(deliveryStatus.status);
-    if (!isPending || !invoiceId) {
-      if (pollingRef.current) clearInterval(pollingRef.current);
-      return;
-    }
-
-    const poll = async () => {
-      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
-      try {
-        const res = await invoicesApi.getEmailStatus(invoiceId);
-        const job = res?.data;
-        if (job) {
-          setDeliveryStatus(job);
-          if (['SENT', 'FAILED_PERMANENTLY', 'CANCELLED'].includes(job.status)) {
-            clearInterval(pollingRef.current);
-            pollingRef.current = null;
-          }
-        }
-      } catch (err) {
-        console.warn('Failed to poll email status:', err);
-      }
-    };
-
-    pollingRef.current = setInterval(poll, 4000);
-    return () => {
-      if (pollingRef.current) clearInterval(pollingRef.current);
-    };
-  }, [deliveryStatus?.status, invoiceId]);
 
   // Handle back link (preserves query string/filters from invoices list)
   const handleBack = () => {
@@ -187,28 +117,10 @@ export function InvoiceDetails({ invoiceId: propInvoiceId, onNavigate: propOnNav
     }
   });
 
-  // Uniform GST rate calculation across line items (unconditional hook before early returns)
-  const uniformGstRate = useMemo(() => {
-    const items = invoice?.items || [];
-    const taxType = invoice?.taxType || 'INTRA';
-    if (!items.length) return null;
-    const firstRate = taxType === 'INTRA' ? items[0].cgstRate : items[0].igstRate;
-    const allMatch = items.every((item) => {
-      const r = taxType === 'INTRA' ? item.cgstRate : item.igstRate;
-      return Number(r) === Number(firstRate);
-    });
-    return allMatch ? Number(firstRate) : null;
-  }, [invoice?.items, invoice?.taxType]);
-
   const handleDuplicate = () => {
     if (!invoice) return;
     const targetId = invoice._id || invoice.id;
     duplicateMutation.mutate(targetId);
-  };
-
-  // Print handler
-  const handlePrint = () => {
-    window.print();
   };
 
   // PDF download handler
@@ -220,53 +132,6 @@ export function InvoiceDetails({ invoiceId: propInvoiceId, onNavigate: propOnNav
     } catch (err) {
       console.error('Failed to generate PDF:', err);
       alert('Failed to generate invoice PDF.');
-    }
-  };
-
-  // Email submission handler
-  const handleSendEmail = async (e) => {
-    e.preventDefault();
-    if (!invoice) return;
-
-    if (!isAuthenticated) {
-      alert('Email delivery requires being signed in.');
-      onNavigate('sign-in');
-      return;
-    }
-
-    const targetId = invoice._id || invoice.id;
-    setIsSendingEmail(true);
-    setEmailFeedback(null);
-
-    try {
-      await invoicesApi.sendEmail(targetId, {
-        recipientEmail: emailForm.recipientEmail,
-        recipientName: emailForm.recipientName,
-        subject: emailForm.subject,
-        message: emailForm.message
-      });
-
-      setEmailFeedback({
-        type: 'success',
-        message: 'Email has been queued for delivery! The email worker will process and dispatch it shortly.'
-      });
-
-      setDeliveryStatus({
-        status: 'PENDING',
-        recipientEmail: emailForm.recipientEmail,
-        attempts: 0
-      });
-
-      setTimeout(() => {
-        setIsEmailModalOpen(false);
-      }, 1500);
-    } catch (err) {
-      setEmailFeedback({
-        type: 'error',
-        message: err.message || 'Failed to queue email.'
-      });
-    } finally {
-      setIsSendingEmail(false);
     }
   };
 
@@ -416,8 +281,6 @@ export function InvoiceDetails({ invoiceId: propInvoiceId, onNavigate: propOnNav
   // Invoice variables
   const business = invoice.business || {};
   const customer = invoice.customer || {};
-  const items = invoice.items || [];
-  const taxType = invoice.taxType || 'INTRA';
   const posState = invoice.placeOfSupply || customer.state || business.state || '';
   const posObj = getStateByName(posState) || getStateByCode(posState);
   const posName = posObj ? `${posObj.name} (${posObj.code})` : posState;
@@ -453,16 +316,6 @@ export function InvoiceDetails({ invoiceId: propInvoiceId, onNavigate: propOnNav
 
     if (isIssued) {
       menu.push({
-        label: 'Send email',
-        icon: Mail,
-        onSelect: () => setIsEmailModalOpen(true)
-      });
-      menu.push({
-        label: 'Print',
-        icon: Printer,
-        onSelect: handlePrint
-      });
-      menu.push({
         label: 'Duplicate',
         icon: Copy,
         onSelect: handleDuplicate
@@ -483,16 +336,6 @@ export function InvoiceDetails({ invoiceId: propInvoiceId, onNavigate: propOnNav
         onSelect: () => setConfirmState({ type: 'mark-unpaid', loading: false, error: '' })
       });
       menu.push({
-        label: 'Send email',
-        icon: Mail,
-        onSelect: () => setIsEmailModalOpen(true)
-      });
-      menu.push({
-        label: 'Print',
-        icon: Printer,
-        onSelect: handlePrint
-      });
-      menu.push({
         label: 'Duplicate',
         icon: Copy,
         onSelect: handleDuplicate
@@ -500,11 +343,6 @@ export function InvoiceDetails({ invoiceId: propInvoiceId, onNavigate: propOnNav
     }
 
     if (isCancelled) {
-      menu.push({
-        label: 'Print',
-        icon: Printer,
-        onSelect: handlePrint
-      });
       menu.push({
         label: 'Duplicate',
         icon: Copy,
@@ -868,126 +706,6 @@ export function InvoiceDetails({ invoiceId: propInvoiceId, onNavigate: propOnNav
         onConfirm={handleConfirmAction}
         onCancel={() => setConfirmState({ type: null, loading: false, error: '' })}
       />
-
-      {/* ── Email Modal ─────────────────────────────────────────────────── */}
-      {isEmailModalOpen && (
-        <div className="fixed inset-0 z-50 bg-[var(--backdrop)] backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-surface text-text rounded-xl shadow-xl border border-border w-full max-w-md overflow-hidden animate-in fade-in zoom-in-95 duration-150">
-            <div className="flex items-center justify-between px-5 py-4 border-b border-border bg-bg/50">
-              <div className="flex items-center gap-2">
-                <div className="w-8 h-8 rounded-lg bg-accent text-white flex items-center justify-center">
-                  <Mail className="w-4 h-4" />
-                </div>
-                <div>
-                  <h3 className="text-sm font-semibold text-text">Email Tax Invoice</h3>
-                  <p className="text-[11px] text-muted font-mono">{invoice.invoiceNumber || 'Draft'}</p>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => setIsEmailModalOpen(false)}
-                className="p-1 text-muted hover:text-text rounded cursor-pointer"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            <form onSubmit={handleSendEmail} className="p-5 space-y-4 text-xs">
-              {emailFeedback && (
-                <div
-                  className={`p-3 rounded-lg text-xs flex items-start gap-2 ${
-                    emailFeedback.type === 'success'
-                      ? 'bg-[var(--success-bg)] border border-[#ABEFC6] text-[var(--success)]'
-                      : 'bg-[var(--danger-bg)] border border-[#FECDCA] text-[var(--danger)]'
-                  }`}
-                >
-                  {emailFeedback.type === 'success' ? (
-                    <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5" />
-                  ) : (
-                    <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
-                  )}
-                  <span>{emailFeedback.message}</span>
-                </div>
-              )}
-
-              <div className="space-y-1.5">
-                <label className="text-muted font-medium block">Recipient Email</label>
-                <input
-                  type="email"
-                  required
-                  value={emailForm.recipientEmail}
-                  onChange={(e) => setEmailForm({ ...emailForm, recipientEmail: e.target.value })}
-                  placeholder="customer@example.com"
-                  className="w-full h-9 rounded-lg border border-border bg-bg px-3 text-text placeholder:text-faint focus:outline-none focus:ring-1 focus:ring-accent"
-                />
-              </div>
-
-              <div className="space-y-1.5">
-                <label className="text-muted font-medium block">Recipient Name</label>
-                <input
-                  type="text"
-                  value={emailForm.recipientName}
-                  onChange={(e) => setEmailForm({ ...emailForm, recipientName: e.target.value })}
-                  placeholder="Customer Name"
-                  className="w-full h-9 rounded-lg border border-border bg-bg px-3 text-text placeholder:text-faint focus:outline-none focus:ring-1 focus:ring-accent"
-                />
-              </div>
-
-              <div className="space-y-1.5">
-                <label className="text-muted font-medium block">Subject</label>
-                <input
-                  type="text"
-                  required
-                  value={emailForm.subject}
-                  onChange={(e) => setEmailForm({ ...emailForm, subject: e.target.value })}
-                  className="w-full h-9 rounded-lg border border-border bg-bg px-3 text-text placeholder:text-faint focus:outline-none focus:ring-1 focus:ring-accent"
-                />
-              </div>
-
-              <div className="space-y-1.5">
-                <label className="text-muted font-medium block">Message</label>
-                <textarea
-                  rows={4}
-                  value={emailForm.message}
-                  onChange={(e) => setEmailForm({ ...emailForm, message: e.target.value })}
-                  className="w-full rounded-lg border border-border bg-bg p-3 text-text placeholder:text-faint focus:outline-none focus:ring-1 focus:ring-accent resize-none"
-                />
-              </div>
-
-              <div className="pt-2 flex justify-end gap-2 border-t border-border">
-                <Button
-                  type="button"
-                  variant="secondary"
-                  size="sm"
-                  onClick={() => setIsEmailModalOpen(false)}
-                  disabled={isSendingEmail}
-                >
-                  Cancel
-                </Button>
-                <Button
-                  type="submit"
-                  variant="primary"
-                  size="sm"
-                  disabled={isSendingEmail}
-                  className="gap-1.5"
-                >
-                  {isSendingEmail ? (
-                    <>
-                      <RefreshCw className="w-3.5 h-3.5 animate-spin" />
-                      <span>Sending…</span>
-                    </>
-                  ) : (
-                    <>
-                      <Mail className="w-3.5 h-3.5" />
-                      <span>Send Invoice</span>
-                    </>
-                  )}
-                </Button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
     </div>
   );
 }

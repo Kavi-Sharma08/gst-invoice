@@ -1,62 +1,78 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { useAuth } from '@/features/auth';
 import { invoicesApi } from '@/api/invoices.api';
-import { customersApi } from '@/api/customers.api';
+import { periodToRangeParam } from '../constants';
 
 /**
- * Custom hook that handles Dashboard data fetching and auth gating.
- * Returns { invoices, customersCount, loading, error, reload }.
+ * Custom hook that fetches authoritative Dashboard aggregates from the backend
+ * for the selected date-range filter.
+ * Prevents stale responses from overwriting newer selections via AbortController + request sequence.
  */
-export function useDashboardData() {
+export function useDashboardData(period = 'Last 6 months') {
   const { isLoaded, isSignedIn } = useAuth();
-  const [invoices, setInvoices] = useState([]);
-  const [customersCount, setCustomersCount] = useState(0);
+  const [dashboard, setDashboard] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [isFetching, setIsFetching] = useState(false);
   const [error, setError] = useState(null);
 
-  const loadData = useCallback(async () => {
+  const requestSeqRef = useRef(0);
+  const abortRef = useRef(null);
+
+  const range = periodToRangeParam(period);
+
+  const loadData = useCallback(async (targetRange = range) => {
+    if (abortRef.current) {
+      abortRef.current.abort();
+    }
+    const controller = new AbortController();
+    abortRef.current = controller;
+    const seq = ++requestSeqRef.current;
+
     try {
-      setLoading(true);
+      setIsFetching(true);
       setError(null);
-      const [invRes, custRes] = await Promise.all([
-        invoicesApi.list({ limit: 100 }),
-        customersApi.list({ limit: 1 }),
-      ]);
 
-      const invList = Array.isArray(invRes?.data) ? invRes.data : (invRes?.data?.invoices || []);
-      const custTotal =
-        custRes?.meta?.total ??
-        custRes?.data?.total ??
-        custRes?.pagination?.total ??
-        (Array.isArray(custRes?.data) ? custRes.data.length : (custRes?.data?.customers?.length || 0));
+      const res = await invoicesApi.getDashboard(
+        { range: targetRange },
+        { signal: controller.signal }
+      );
 
-      setInvoices(invList);
-      setCustomersCount(custTotal);
+      if (seq !== requestSeqRef.current) return;
+      setDashboard(res?.data || null);
     } catch (err) {
+      if (err?.name === 'AbortError' || seq !== requestSeqRef.current) return;
       console.error('Failed to load dashboard data:', err);
       setError(err.message || 'Failed to load dashboard data. Please try again.');
     } finally {
-      setLoading(false);
+      if (seq === requestSeqRef.current) {
+        setLoading(false);
+        setIsFetching(false);
+      }
     }
-  }, []);
+  }, [range]);
 
   useEffect(() => {
     if (isLoaded && isSignedIn) {
-      loadData();
+      loadData(range);
     } else if (isLoaded && !isSignedIn) {
-      // Clerk has finished loading but user is not signed in — stop spinning
       setLoading(false);
+      setIsFetching(false);
     }
-  }, [isLoaded, isSignedIn, loadData]);
+
+    return () => {
+      if (abortRef.current) {
+        abortRef.current.abort();
+      }
+    };
+  }, [isLoaded, isSignedIn, range, loadData]);
 
   return {
-    invoices,
-    customersCount,
+    dashboard,
     loading,
+    isFetching,
     error,
-    reload: loadData,
+    reload: () => loadData(range),
   };
 }
 
 export default useDashboardData;
-

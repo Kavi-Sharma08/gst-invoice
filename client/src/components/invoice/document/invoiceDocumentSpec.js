@@ -148,7 +148,7 @@ export function formatTermsList(termsText) {
     .filter(Boolean);
 
   return lines.map((line, idx) => {
-    if (/^\d+[\.\)]\s*/.test(line)) {
+    if (/^\d+[.)]\s*/.test(line)) {
       return line;
     }
     return `${idx + 1}. ${line}`;

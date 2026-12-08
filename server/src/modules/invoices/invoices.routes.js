@@ -5,7 +5,8 @@ import { validate, validateObjectId } from '../../middleware/validate.js';
 import {
   invoiceCreateSchema,
   invoiceUpdateSchema,
-  invoiceListQuerySchema
+  invoiceListQuerySchema,
+  dashboardQuerySchema
 } from './invoices.schema.js';
 import { emailRoutes } from '../invoice-emails/invoice-emails.routes.js';
 
@@ -17,6 +18,7 @@ router.use(authenticate);
 router.get('/', validate(invoiceListQuerySchema, 'query'), invoiceController.list);
 router.get('/counts', invoiceController.getCounts);
 router.get('/summary', invoiceController.getSummary);
+router.get('/dashboard', validate(dashboardQuerySchema, 'query'), invoiceController.getDashboard);
 router.get('/next-number', invoiceController.getNextNumber);
 router.post('/', validate(invoiceCreateSchema), invoiceController.create);
 
