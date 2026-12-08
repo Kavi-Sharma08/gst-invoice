@@ -91,5 +91,5 @@ export const customerListQuerySchema = z.object({
 
 export const customerSearchQuerySchema = z.object({
   q: z.string().optional().default(''),
-  limit: z.coerce.number().int().min(1).max(20).optional().default(10)
+  limit: z.coerce.number().int().min(1).max(50).optional().default(10)
 });

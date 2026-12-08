@@ -199,7 +199,7 @@ function CustomerCombobox({ value, onChange, onSelectCustomer, error, id = 'cust
       updatePosition();
       setLoading(true);
       customersApi
-        .search({ q: (debouncedQuery || '').trim(), limit: 25 })
+        .search({ q: (debouncedQuery || '').trim(), limit: 20 })
         .then((res) => {
           if (active) {
             const list = Array.isArray(res?.data) ? res.data : [];
