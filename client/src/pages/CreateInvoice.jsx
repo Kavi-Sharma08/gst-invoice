@@ -46,6 +46,7 @@ import { useDebounce }                               from '../utils/useDebounce'
 import { useUnsavedChanges, useNavigationBlocker }  from '../utils/useUnsavedChanges';
 import { ConfirmDialog }                            from '../components/ui/ConfirmDialog';
 import { InvoiceDocument }                          from '../components/invoice/document/InvoiceDocument';
+import { ProductDescriptionCombobox }               from '../components/invoice/ProductDescriptionCombobox';
 import {
   Field, Input, Button, SectionHeading, Divider, Textarea
 } from '../components/invoice/InvoiceEditorUI';
@@ -433,7 +434,7 @@ function ItemsHeader() {
 }
 
 // ── ItemRow (Desktop single-line vs Tablet/Mobile stacked card) ───────────────
-function ItemRow({ item, idx, totalRows, errors, onChange, onRemove }) {
+function ItemRow({ item, idx, totalRows, errors, onChange, onSelectProduct, onRemove }) {
   const descRef   = useRef(null);
   const amount    = (parseFloat(item.quantity) || 0) * (parseFloat(item.rate) || 0);
   const descError = errors[`item_${idx}_description`];
@@ -447,40 +448,24 @@ function ItemRow({ item, idx, totalRows, errors, onChange, onRemove }) {
     }
   };
 
-  // Auto-resize description textarea
-  useEffect(() => {
-    const el = descRef.current;
-    if (!el) return;
-    el.style.height = 'auto';
-    el.style.height = el.scrollHeight + 'px';
-  }, [item.description]);
-
   return (
     <>
       {/* ── Desktop: single-line row (>= 820px form width) ── */}
       <div
         className={`hidden @[820px]/form:grid items-start ${ITEMS_GRID_CLASS} py-1.5 rounded-lg transition-colors hover:bg-bg`}
       >
-        {/* Description: single-line by default, auto-resizes on long text */}
+        {/* Description: autocomplete from saved Products & Services + manual entry */}
         <div>
-          <textarea
-            ref={descRef}
+          <ProductDescriptionCombobox
             id={`item_${idx}_description`}
+            inputRef={descRef}
             rows={1}
+            autoResize
             placeholder="Enter product or service description"
             value={item.description}
-            onChange={e => {
-              onChange(idx, 'description', e.target.value);
-              const el = e.target;
-              el.style.height = 'auto';
-              el.style.height = el.scrollHeight + 'px';
-            }}
-            className={[
-              'w-full rounded-lg border px-3 py-2 text-sm font-normal text-text bg-surface placeholder:text-faint',
-              'focus:outline-none focus:ring-2 focus:ring-accent focus:border-accent resize-none overflow-hidden leading-snug',
-              descError ? 'border-danger' : 'border-border',
-            ].join(' ')}
-            style={{ minHeight: '40px' }}
+            error={descError}
+            onChange={val => onChange(idx, 'description', val)}
+            onSelectProduct={prod => onSelectProduct?.(idx, prod)}
           />
           {descError && <p className="mt-0.5 text-xs text-danger">{descError}</p>}
         </div>
@@ -570,16 +555,13 @@ function ItemRow({ item, idx, totalRows, errors, onChange, onRemove }) {
       {/* ── Tablet & Mobile: spacious card (< 820px form width, incl. ~830px viewport) ── */}
       <div className="@[820px]/form:hidden space-y-3 p-3.5 rounded-lg border border-border bg-bg">
         <Field label="Description" error={descError}>
-          <textarea
+          <ProductDescriptionCombobox
             rows={2}
             placeholder="Enter product or service description"
             value={item.description}
-            onChange={e => onChange(idx, 'description', e.target.value)}
-            className={[
-              'w-full rounded-lg border px-3 py-2 text-sm font-normal text-text bg-surface placeholder:text-faint',
-              'focus:outline-none focus:ring-2 focus:ring-accent focus:border-accent resize-y',
-              descError ? 'border-danger' : 'border-border',
-            ].join(' ')}
+            error={descError}
+            onChange={val => onChange(idx, 'description', val)}
+            onSelectProduct={prod => onSelectProduct?.(idx, prod)}
           />
         </Field>
 
@@ -1033,6 +1015,38 @@ export function CreateInvoice({ invoiceId: propInvoiceId, onNavigate: propOnNavi
   const handleItemChange = useCallback((idx, field, value) => {
     setItems(prev => { const n = [...prev]; n[idx] = { ...n[idx], [field]: value }; return n; });
     setErrors(p => { const c = { ...p }; delete c[`item_${idx}_${field}`]; delete c.items; return c; });
+  }, []);
+
+  const handleSelectCatalogProduct = useCallback((idx, prod) => {
+    if (!prod) return;
+    setItems(prev => {
+      const next = [...prev];
+      const existing = next[idx] || EMPTY_ITEM();
+      const qtyStr =
+        existing.quantity !== undefined && existing.quantity !== null && String(existing.quantity).trim() !== ''
+          ? String(existing.quantity)
+          : '1';
+      next[idx] = {
+        ...existing,
+        description: prod.name
+          ? `${prod.name}${prod.description ? `\n${prod.description}` : ''}`
+          : existing.description,
+        hsnSac: prod.hsnSac || '',
+        unit: prod.unit || 'Nos',
+        rate: prod.rate !== undefined && prod.rate !== null ? String(prod.rate) : '',
+        gstRate: Number(prod.gstRate ?? 18),
+        quantity: qtyStr,
+      };
+      return next;
+    });
+    setErrors(p => {
+      const c = { ...p };
+      delete c[`item_${idx}_description`];
+      delete c[`item_${idx}_rate`];
+      delete c[`item_${idx}_quantity`];
+      delete c.items;
+      return c;
+    });
   }, []);
 
   const handleAddItem = () => {
@@ -1699,6 +1713,7 @@ export function CreateInvoice({ invoiceId: propInvoiceId, onNavigate: propOnNavi
                       totalRows={items.length}
                       errors={errors}
                       onChange={handleItemChange}
+                      onSelectProduct={handleSelectCatalogProduct}
                       onRemove={handleRemoveItem}
                     />
                   ))}
