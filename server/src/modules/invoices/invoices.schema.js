@@ -1,24 +1,36 @@
 import { z } from 'zod';
 
-export const invoiceItemSchema = z.object({
-  description: z
-    .string()
-    .trim()
-    .min(1, 'Item description is required')
-    .max(200, 'Description cannot exceed 200 characters'),
-  hsnSac: z.string().trim().max(20, 'HSN/SAC cannot exceed 20 characters').optional().default(''),
-  quantity: z
-    .number()
-    .min(0.001, 'Quantity must be greater than zero')
-    .max(1000000, 'Quantity exceeds maximum limit'),
-  unit: z.string().trim().max(20, 'Unit cannot exceed 20 characters').optional().default('Nos'),
-  rate: z
-    .number()
-    .min(0, 'Rate cannot be negative')
-    .max(100000000, 'Rate exceeds maximum allowable limit'),
-  discount: z.number().min(0).max(100, 'Discount must be between 0% and 100%').optional().default(0),
-  gstRate: z.number().min(0).max(100, 'GST rate must be between 0% and 100%').default(18)
-});
+export const invoiceItemSchema = z
+  .object({
+    name: z
+      .string()
+      .trim()
+      .max(200, 'Product or service name cannot exceed 200 characters')
+      .optional()
+      .default(''),
+    description: z
+      .string()
+      .trim()
+      .max(200, 'Description cannot exceed 200 characters')
+      .optional()
+      .default(''),
+    hsnSac: z.string().trim().max(20, 'HSN/SAC cannot exceed 20 characters').optional().default(''),
+    quantity: z
+      .number()
+      .min(0.001, 'Quantity must be greater than zero')
+      .max(1000000, 'Quantity exceeds maximum limit'),
+    unit: z.string().trim().max(20, 'Unit cannot exceed 20 characters').optional().default(''),
+    rate: z
+      .number()
+      .min(0, 'Rate cannot be negative')
+      .max(100000000, 'Rate exceeds maximum allowable limit'),
+    discount: z.number().min(0).max(100, 'Discount must be between 0% and 100%').optional().default(0),
+    gstRate: z.number().min(0).max(100, 'GST rate must be between 0% and 100%').default(18)
+  })
+  .refine((item) => Boolean((item.name || item.description || '').trim()), {
+    message: 'Product or service name is required',
+    path: ['name']
+  });
 
 export const invoiceCustomerSchema = z.object({
   id: z.string().optional().default(''),

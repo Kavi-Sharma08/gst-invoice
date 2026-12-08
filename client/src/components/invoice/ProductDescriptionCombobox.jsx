@@ -11,10 +11,10 @@ import { useDebounce } from '../../utils/useDebounce';
 import { formatCurrency } from '../../utils/currency';
 
 /**
- * Autocomplete Description input backed by the authenticated user's MongoDB Products & Services catalog.
+ * Single-line Product/Service Name autocomplete input backed by the authenticated user's MongoDB catalog.
  * - Opens on focus and filters via debounced GET /api/v1/products?search=...&limit=20
+ * - Displays only: name, rate, GST %, and HSN/SAC (if available)
  * - Renders in a document.body portal with automatic upward flip near the bottom of the viewport
- * - Supports keyboard navigation (ArrowUp/ArrowDown/Enter/Escape) while preserving custom free-text entry
  */
 export function ProductDescriptionCombobox({
   id,
@@ -22,9 +22,7 @@ export function ProductDescriptionCombobox({
   onChange,
   onSelectProduct,
   error,
-  placeholder = 'Enter product or service description',
-  rows = 1,
-  autoResize = false,
+  placeholder = 'Enter product or service name',
   inputRef,
 }) {
   const [open, setOpen] = useState(false);
@@ -32,7 +30,6 @@ export function ProductDescriptionCombobox({
   const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(false);
   const [fetchError, setFetchError] = useState(false);
-  // -1 means user is typing freely without highlighting a dropdown item
   const [activeIndex, setActiveIndex] = useState(-1);
   const [coords, setCoords] = useState({
     top: 0,
@@ -46,14 +43,13 @@ export function ProductDescriptionCombobox({
   const menuRef = useRef(null);
   const listRef = useRef(null);
   const abortRef = useRef(null);
-  const textareaElRef = inputRef || localRef;
+  const elRef = inputRef || localRef;
 
-  // Use first line as search query when multiline description was populated
-  const searchQuery = String(value || '').split('\n')[0].trim();
+  const searchQuery = String(value || '').trim();
   const debouncedQuery = useDebounce(searchQuery, 250);
 
   const updatePosition = useCallback(() => {
-    const el = textareaElRef.current;
+    const el = elRef.current;
     if (!el) return;
     const rect = el.getBoundingClientRect();
     const viewportH = window.innerHeight;
@@ -63,7 +59,7 @@ export function ProductDescriptionCombobox({
     const openUpward = spaceBelow < 230 && spaceAbove > spaceBelow;
     const availableSpace = openUpward ? spaceAbove : spaceBelow;
     const maxHeight = Math.max(120, Math.min(240, availableSpace - 16));
-    const width = Math.max(rect.width, Math.min(420, viewportW - 16));
+    const width = Math.max(rect.width, Math.min(400, viewportW - 16));
     const left = Math.max(8, Math.min(rect.left, viewportW - width - 8));
 
     setCoords({
@@ -73,18 +69,8 @@ export function ProductDescriptionCombobox({
       openUpward,
       maxHeight,
     });
-  }, [textareaElRef]);
+  }, [elRef]);
 
-  // Auto-resize height when autoResize is enabled
-  useEffect(() => {
-    if (!autoResize) return;
-    const el = textareaElRef.current;
-    if (!el) return;
-    el.style.height = 'auto';
-    el.style.height = `${el.scrollHeight}px`;
-  }, [value, autoResize, textareaElRef]);
-
-  // Fetch matching catalog items from backend when open
   useEffect(() => {
     if (!open) return;
     updatePosition();
@@ -129,7 +115,6 @@ export function ProductDescriptionCombobox({
     };
   }, [open, debouncedQuery, updatePosition]);
 
-  // Reposition on scroll / resize while open
   useEffect(() => {
     if (!open) return;
     const onScrollOrResize = () => updatePosition();
@@ -141,12 +126,11 @@ export function ProductDescriptionCombobox({
     };
   }, [open, updatePosition]);
 
-  // Close on outside click
   useEffect(() => {
     if (!open) return;
     const handleOutside = (e) => {
       if (
-        textareaElRef.current?.contains(e.target) ||
+        elRef.current?.contains(e.target) ||
         menuRef.current?.contains(e.target)
       ) {
         return;
@@ -156,9 +140,8 @@ export function ProductDescriptionCombobox({
     };
     document.addEventListener('mousedown', handleOutside);
     return () => document.removeEventListener('mousedown', handleOutside);
-  }, [open, textareaElRef]);
+  }, [open, elRef]);
 
-  // Keep highlighted item visible
   useEffect(() => {
     if (!open || activeIndex < 0 || !listRef.current) return;
     const activeEl = listRef.current.children[activeIndex];
@@ -208,13 +191,14 @@ export function ProductDescriptionCombobox({
 
   return (
     <div className="relative w-full">
-      <textarea
-        ref={textareaElRef}
+      <input
+        ref={elRef}
         id={id}
-        rows={rows}
+        type="text"
         role="combobox"
         aria-expanded={open}
         aria-autocomplete="list"
+        autoComplete="off"
         placeholder={placeholder}
         value={value}
         onFocus={() => {
@@ -223,11 +207,6 @@ export function ProductDescriptionCombobox({
         }}
         onChange={(e) => {
           onChange?.(e.target.value);
-          if (autoResize) {
-            const el = e.target;
-            el.style.height = 'auto';
-            el.style.height = `${el.scrollHeight}px`;
-          }
           if (!open) {
             updatePosition();
             setOpen(true);
@@ -236,12 +215,10 @@ export function ProductDescriptionCombobox({
         }}
         onKeyDown={handleKeyDown}
         className={[
-          'w-full rounded-lg border px-3 py-2 text-sm font-normal text-text bg-surface placeholder:text-faint',
-          'focus:outline-none focus:ring-2 focus:ring-accent focus:border-accent leading-snug',
-          autoResize ? 'resize-none overflow-hidden' : 'resize-y',
+          'h-10 w-full rounded-lg border px-3 text-sm font-normal text-text bg-surface placeholder:text-faint',
+          'focus:outline-none focus:ring-2 focus:ring-accent focus:border-accent transition-colors',
           error ? 'border-danger' : 'border-border',
         ].join(' ')}
-        style={autoResize ? { minHeight: '40px' } : undefined}
       />
 
       {open &&
@@ -282,13 +259,13 @@ export function ProductDescriptionCombobox({
                 </li>
               ) : fetchError ? (
                 <li className="px-3 py-3 text-xs text-muted text-center">
-                  Could not load saved items. Continue typing to enter a custom description.
+                  Could not load saved items. Continue typing to enter a custom name.
                 </li>
               ) : results.length === 0 ? (
                 <li className="px-3 py-3 text-xs text-muted text-center">
                   {searchQuery
-                    ? `No saved items match "${searchQuery}". Keep typing to use a custom description.`
-                    : 'No saved products or services yet. Type any custom description.'}
+                    ? `No saved items match "${searchQuery}". Keep typing to use a custom item.`
+                    : 'No saved products or services yet. Type any custom name.'}
                 </li>
               ) : (
                 results.map((prod, idx) => {
@@ -303,7 +280,7 @@ export function ProductDescriptionCombobox({
                         e.preventDefault();
                         handleSelect(prod);
                       }}
-                      className={`px-3 py-2.5 cursor-pointer flex items-start justify-between gap-3 transition-colors ${
+                      className={`px-3 py-2.5 cursor-pointer flex items-center justify-between gap-3 transition-colors ${
                         isActive ? 'bg-surface-hover' : 'hover:bg-surface-hover'
                       }`}
                     >
@@ -311,14 +288,7 @@ export function ProductDescriptionCombobox({
                         <div className="font-medium text-text text-xs sm:text-sm truncate">
                           {prod.name}
                         </div>
-                        {prod.description && (
-                          <div className="text-[11px] text-muted truncate mt-0.5">
-                            {prod.description}
-                          </div>
-                        )}
-                        <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-muted mt-1">
-                          <span>Unit: {prod.unit || 'Nos'}</span>
-                          <span>·</span>
+                        <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-muted mt-0.5">
                           <span>GST: {prod.gstRate ?? 18}%</span>
                           {prod.hsnSac && (
                             <>

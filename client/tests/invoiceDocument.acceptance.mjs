@@ -149,7 +149,6 @@ try {
     'Hand break wire 16',
     '8714',
     '600',
-    'Pcs',
     '24,000',
     '1,700',
     '25,700',
@@ -218,8 +217,8 @@ try {
   assert.ok(interPdfText.includes('Add :- IGST'), 'Inter-state PDF should show Add :- IGST');
   assert.ok(interPdfText.includes('4,626'), 'Inter-state PDF should show 4,626');
 
-  // 5. 20-item multi-page invoice check
-  const manyItems = Array.from({ length: 20 }, (_, i) => ({
+  // 5. 35-item multi-page invoice check
+  const manyItems = Array.from({ length: 35 }, (_, i) => ({
     description: `Auto Cable Assembly Item #${i + 1} Heavy Duty`,
     hsnSac: '8714',
     quantity: 10 + i,
@@ -244,7 +243,7 @@ try {
   ).toString('latin1');
   const pageMatches = multiPdfText.match(/\/Type \/Page\b/g) || [];
   assert.ok(pageMatches.length >= 2, `Expected >= 2 PDF pages for 20-item invoice, got ${pageMatches.length}`);
-  const headerMatches = multiPdfText.match(/Description of Goods/g) || [];
+  const headerMatches = multiPdfText.match(/Product\/Service Name/g) || [];
   assert.ok(
     headerMatches.length >= 2,
     `Expected repeated table header on continuation page, found ${headerMatches.length}`

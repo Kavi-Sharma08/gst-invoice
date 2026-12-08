@@ -220,10 +220,9 @@ export function generateInvoicePDF(invoice, options = { action: 'download' }) {
 
   const tableBody = items.map((it) => [
     String(it.sn),
-    it.description,
+    it.name || it.description,
     it.hsnSac,
     String(it.quantity),
-    it.unit,
     fmt(it.rate),
     fmt(it.amount),
   ]);
@@ -325,23 +324,23 @@ export function generateInvoicePDF(invoice, options = { action: 'download' }) {
   // Taxable subtotal (Amount column only)
   doc.setFont(font, 'bold');
   doc.setFontSize(INVOICE_DOC_FONT.smallPt);
-  doc.text(fmt(taxableSubtotal), colX[7] - 1.5, y + 3.8, { align: 'right' });
+  doc.text(fmt(taxableSubtotal), colX[6] - 1.5, y + 3.8, { align: 'right' });
   y += 5;
 
-  // Tax lines (Description right-aligned | @ in Qty/Unit | Rate in Price | Amount)
+  // Tax lines (Product/Service Name right-aligned | @ in Qty | Rate | Amount)
   doc.setFont(font, 'normal');
   for (const tl of taxLines) {
     doc.text(tl.label, colX[2] - 1.5, y + 3.4, { align: 'right' });
-    doc.text('@', (colX[3] + colX[5]) / 2, y + 3.4, { align: 'center' });
-    doc.text(tl.ratePct, colX[6] - 1.5, y + 3.4, { align: 'right' });
-    doc.text(fmt(tl.amount), colX[7] - 1.5, y + 3.4, { align: 'right' });
+    doc.text('@', (colX[3] + colX[4]) / 2, y + 3.4, { align: 'center' });
+    doc.text(tl.ratePct, colX[5] - 1.5, y + 3.4, { align: 'right' });
+    doc.text(fmt(tl.amount), colX[6] - 1.5, y + 3.4, { align: 'right' });
     y += 4.6;
   }
 
   // Round off (if non-zero)
   if (Math.abs(roundOff) >= 0.005) {
     doc.text(INVOICE_DOC_LABELS.roundOff, colX[2] - 1.5, y + 3.4, { align: 'right' });
-    doc.text(fmt(roundOff), colX[7] - 1.5, y + 3.4, { align: 'right' });
+    doc.text(fmt(roundOff), colX[6] - 1.5, y + 3.4, { align: 'right' });
     y += 4.6;
   }
 
@@ -355,10 +354,10 @@ export function generateInvoicePDF(invoice, options = { action: 'download' }) {
   const gtRowH = 6.5;
   doc.setFont(font, 'bold');
   doc.setFontSize(INVOICE_DOC_FONT.bodyPt);
-  doc.text(INVOICE_DOC_LABELS.grandTotal, (m + colX[6]) / 2, y + 4.5, { align: 'center' });
-  doc.text(fmt(grandTotal), colX[7] - 1.5, y + 4.5, { align: 'right' });
+  doc.text(INVOICE_DOC_LABELS.grandTotal, (m + colX[5]) / 2, y + 4.5, { align: 'center' });
+  doc.text(fmt(grandTotal), colX[6] - 1.5, y + 4.5, { align: 'right' });
   doc.line(m, y, m, y + gtRowH);
-  doc.line(colX[6], y, colX[6], y + gtRowH);
+  doc.line(colX[5], y, colX[5], y + gtRowH);
   doc.line(m + cw, y, m + cw, y + gtRowH);
   y += gtRowH;
   doc.line(m, y, m + cw, y);

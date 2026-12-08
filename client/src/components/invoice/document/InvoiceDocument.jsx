@@ -363,7 +363,7 @@ export function InvoiceDocument({ invoice }) {
                     wordBreak: 'break-word',
                   }}
                 >
-                  {it.description}
+                  {it.name || it.description}
                 </td>
                 <td
                   style={{
@@ -385,16 +385,6 @@ export function InvoiceDocument({ invoice }) {
                   }}
                 >
                   {it.quantity}
-                </td>
-                <td
-                  style={{
-                    borderRight: '1px solid #000000',
-                    padding: '4px 4px',
-                    textAlign: 'center',
-                    verticalAlign: 'top',
-                  }}
-                >
-                  {it.unit}
                 </td>
                 <td
                   style={{
@@ -444,7 +434,6 @@ export function InvoiceDocument({ invoice }) {
               <td style={{ borderTop: '1px solid #000000', borderRight: '1px solid #000000', padding: '4px' }} />
               <td style={{ borderTop: '1px solid #000000', borderRight: '1px solid #000000', padding: '4px' }} />
               <td style={{ borderTop: '1px solid #000000', borderRight: '1px solid #000000', padding: '4px' }} />
-              <td style={{ borderTop: '1px solid #000000', borderRight: '1px solid #000000', padding: '4px' }} />
               <td
                 style={{
                   borderTop: '1px solid #000000',
@@ -473,7 +462,6 @@ export function InvoiceDocument({ invoice }) {
                 </td>
                 <td style={{ borderRight: '1px solid #000000', padding: '2px 4px' }} />
                 <td
-                  colSpan={2}
                   style={{
                     borderRight: '1px solid #000000',
                     padding: '2px 4px',
@@ -520,7 +508,6 @@ export function InvoiceDocument({ invoice }) {
                 <td style={{ borderRight: '1px solid #000000', padding: '2px 4px' }} />
                 <td style={{ borderRight: '1px solid #000000', padding: '2px 4px' }} />
                 <td style={{ borderRight: '1px solid #000000', padding: '2px 4px' }} />
-                <td style={{ borderRight: '1px solid #000000', padding: '2px 4px' }} />
                 <td
                   style={{
                     padding: '2px 6px',
@@ -536,7 +523,7 @@ export function InvoiceDocument({ invoice }) {
             {/* GRAND TOTAL bordered row */}
             <tr style={{ breakInside: 'avoid' }}>
               <td
-                colSpan={6}
+                colSpan={5}
                 style={{
                   borderTop: '1px solid #000000',
                   borderBottom: '1px solid #000000',

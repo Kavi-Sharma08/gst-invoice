@@ -127,10 +127,12 @@ export function calculateItemTotal(item = {}, taxType = 'INTRA') {
   const totalTax = roundToTwo(cgstAmount + sgstAmount + igstAmount);
   const totalAmount = roundToTwo(taxableAmount + totalTax);
 
+  const itemName = (item.name || item.description || '').trim();
   return {
-    description: item.description || '',
+    name: itemName,
+    description: item.description ? String(item.description).trim() : itemName,
     hsnSac: item.hsnSac || '',
-    unit: item.unit || 'Nos',
+    unit: item.unit ?? '',
     quantity,
     rate,
     discount: discountPercent,

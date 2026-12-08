@@ -2,10 +2,11 @@ import mongoose from 'mongoose';
 
 const lineItemSchema = new mongoose.Schema(
   {
-    description: { type: String, required: true, trim: true },
+    name: { type: String, trim: true, default: '' },
+    description: { type: String, trim: true, default: '' },
     hsnSac: { type: String, trim: true, default: '' },
     quantity: { type: Number, required: true, min: 0.001 },
-    unit: { type: String, trim: true, default: 'Nos' },
+    unit: { type: String, trim: true, default: '' },
     rate: { type: Number, required: true, min: 0 },
     discount: { type: Number, default: 0, min: 0, max: 100 },
     gstRate: { type: Number, required: true, min: 0, max: 100 },

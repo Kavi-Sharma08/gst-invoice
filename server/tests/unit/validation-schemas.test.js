@@ -46,8 +46,24 @@ describe('Validation Schemas & Security Protection', () => {
       expect(parsed.reverseCharge).toBe('N');
       expect(parsed.shipTo).toEqual({});
       expect(parsed.transport).toEqual({});
-      expect(parsed.items[0].unit).toBe('Nos');
+      expect(parsed.items[0].unit).toBe('');
       expect(parsed).not.toHaveProperty('unknownField');
+    });
+
+    it('accepts name without description and requires at least one of name or description', () => {
+      const parsed = invoiceCreateSchema.parse({
+        invoiceDate: '2026-10-27',
+        items: [{ name: 'Web Development', quantity: 1, rate: 5000, gstRate: 18 }]
+      });
+      expect(parsed.items[0].name).toBe('Web Development');
+      expect(parsed.items[0].unit).toBe('');
+
+      expect(() =>
+        invoiceCreateSchema.parse({
+          invoiceDate: '2026-10-27',
+          items: [{ quantity: 1, rate: 5000, gstRate: 18 }]
+        })
+      ).toThrow();
     });
 
     it('validates shipTo, transport, reverseCharge enum, and max lengths (100 short, 300 address)', () => {

@@ -51,6 +51,7 @@ import {
   Field, Input, Button, SectionHeading, Divider, Textarea
 } from '../components/invoice/InvoiceEditorUI';
 import { SearchableSelect } from '../components/ui/SearchableSelect';
+import { RateInput } from '../components/ui/RateInput';
 
 // Helper to normalize invoice form values for deep dirty comparison
 function extractInvoiceValues(inv) {
@@ -88,10 +89,9 @@ function extractInvoiceValues(inv) {
       grrNo: inv.transport?.grrNo || '',
     },
     items: (inv.items || []).map(it => ({
-      description: it.description || '',
+      name: it.name || it.description || '',
       hsnSac: it.hsnSac || '',
       quantity: String(it.quantity ?? ''),
-      unit: it.unit || 'Nos',
       rate: String(it.rate ?? ''),
       gstRate: Number(it.gstRate || 0),
     })),
@@ -133,19 +133,13 @@ function displayToIso(display) {
 }
 
 const EMPTY_ITEM = () => ({
-  description: '',
+  name:        '',
   hsnSac:      '',
   quantity:    '1',
-  unit:        'Nos',
   rate:        '',
   discount:    0,
   gstRate:     18,
 });
-
-const ITEM_UNITS = [
-  'Pcs', 'Nos', 'Kg', 'Gm', 'Ltr', 'Mtr', 'Box', 'Set',
-  'Pair', 'Dozen', 'Sq.ft', 'Hrs', 'Day', 'Month', 'Service', 'Other',
-];
 
 const GST_RATE_OPTIONS = [
   { value: 0, label: '0%' },
@@ -155,8 +149,8 @@ const GST_RATE_OPTIONS = [
   { value: 28, label: '28%' },
 ];
 
-// Exact grid template for items: Description flexible, Unit & Qty fit cleanly, fills entire width
-const ITEMS_GRID_CLASS = 'grid-cols-[minmax(0,1fr)_104px_80px_92px_104px_86px_104px_36px] gap-2.5';
+// Exact grid template for items: Product/Service Name flexible, Qty, Rate, GST, Amount, Remove
+const ITEMS_GRID_CLASS = 'grid-cols-[minmax(0,1fr)_110px_84px_128px_88px_108px_36px] gap-3';
 
 // ── CustomerCombobox (Portal + Upward Flip + Keyboard Navigation) ─────────────
 function CustomerCombobox({ value, onChange, onSelectCustomer, error, id = 'customer-name', onQuickAdd }) {
@@ -421,11 +415,10 @@ function ItemsHeader() {
     <div
       className={`hidden @[820px]/form:grid items-center ${ITEMS_GRID_CLASS} py-1 text-xs font-medium text-muted uppercase tracking-wide`}
     >
-      <div>Description</div>
+      <div>Product / Service Name</div>
       <div>HSN/SAC</div>
       <div className="text-right">Qty</div>
-      <div>Unit</div>
-      <div className="text-right">Rate</div>
+      <div className="text-right">Rate (₹)</div>
       <div>GST</div>
       <div className="text-right">Amount</div>
       <div />
@@ -435,9 +428,9 @@ function ItemsHeader() {
 
 // ── ItemRow (Desktop single-line vs Tablet/Mobile stacked card) ───────────────
 function ItemRow({ item, idx, totalRows, errors, onChange, onSelectProduct, onRemove }) {
-  const descRef   = useRef(null);
+  const nameRef   = useRef(null);
   const amount    = (parseFloat(item.quantity) || 0) * (parseFloat(item.rate) || 0);
-  const descError = errors[`item_${idx}_description`];
+  const nameError = errors[`item_${idx}_name`] || errors[`item_${idx}_description`];
   const qtyError  = errors[`item_${idx}_quantity`];
   const rateError = errors[`item_${idx}_rate`];
 
@@ -454,27 +447,25 @@ function ItemRow({ item, idx, totalRows, errors, onChange, onSelectProduct, onRe
       <div
         className={`hidden @[820px]/form:grid items-start ${ITEMS_GRID_CLASS} py-1.5 rounded-lg transition-colors hover:bg-bg`}
       >
-        {/* Description: autocomplete from saved Products & Services + manual entry */}
+        {/* Product/Service Name: autocomplete from saved catalog + manual entry */}
         <div>
           <ProductDescriptionCombobox
-            id={`item_${idx}_description`}
-            inputRef={descRef}
-            rows={1}
-            autoResize
-            placeholder="Enter product or service description"
-            value={item.description}
-            error={descError}
-            onChange={val => onChange(idx, 'description', val)}
+            id={`item_${idx}_name`}
+            inputRef={nameRef}
+            placeholder="Enter product or service name"
+            value={item.name ?? item.description ?? ''}
+            error={nameError}
+            onChange={val => onChange(idx, 'name', val)}
             onSelectProduct={prod => onSelectProduct?.(idx, prod)}
           />
-          {descError && <p className="mt-0.5 text-xs text-danger">{descError}</p>}
+          {nameError && <p className="mt-0.5 text-xs text-danger">{nameError}</p>}
         </div>
 
         {/* HSN/SAC */}
         <div>
           <Input
             type="text"
-            placeholder="HSN/SAC"
+            placeholder="Enter HSN/SAC code"
             value={item.hsnSac}
             onChange={e => onChange(idx, 'hsnSac', e.target.value)}
           />
@@ -486,7 +477,7 @@ function ItemRow({ item, idx, totalRows, errors, onChange, onSelectProduct, onRe
             id={`item_${idx}_quantity`}
             type="text"
             inputMode="decimal"
-            placeholder="Qty"
+            placeholder="Enter quantity"
             value={item.quantity ?? ''}
             error={qtyError}
             className="w-full px-2 text-right tabular-nums"
@@ -494,29 +485,14 @@ function ItemRow({ item, idx, totalRows, errors, onChange, onSelectProduct, onRe
           />
         </div>
 
-        {/* Unit */}
+        {/* Rate (shared RateInput component) */}
         <div>
-          <SearchableSelect
-            value={item.unit || 'Nos'}
-            placeholder="Unit"
-            searchPlaceholder="Search unit..."
-            className="px-2"
-            options={ITEM_UNITS}
-            onChange={val => onChange(idx, 'unit', val)}
-          />
-        </div>
-
-        {/* Rate */}
-        <div>
-          <Input
+          <RateInput
             id={`item_${idx}_rate`}
-            type="text"
-            inputMode="decimal"
-            placeholder="Enter rate"
             value={item.rate ?? ''}
-            error={rateError}
-            className="w-full px-2 text-right tabular-nums"
-            onChange={e => handleDecimalChange('rate', e.target.value)}
+            error={Boolean(rateError)}
+            placeholder="Enter rate"
+            onChange={val => onChange(idx, 'rate', val)}
           />
         </div>
 
@@ -554,13 +530,12 @@ function ItemRow({ item, idx, totalRows, errors, onChange, onSelectProduct, onRe
 
       {/* ── Tablet & Mobile: spacious card (< 820px form width, incl. ~830px viewport) ── */}
       <div className="@[820px]/form:hidden space-y-3 p-3.5 rounded-lg border border-border bg-bg">
-        <Field label="Description" error={descError}>
+        <Field label="Product / Service Name" error={nameError}>
           <ProductDescriptionCombobox
-            rows={2}
-            placeholder="Enter product or service description"
-            value={item.description}
-            error={descError}
-            onChange={val => onChange(idx, 'description', val)}
+            placeholder="Enter product or service name"
+            value={item.name ?? item.description ?? ''}
+            error={nameError}
+            onChange={val => onChange(idx, 'name', val)}
             onSelectProduct={prod => onSelectProduct?.(idx, prod)}
           />
         </Field>
@@ -574,18 +549,6 @@ function ItemRow({ item, idx, totalRows, errors, onChange, onSelectProduct, onRe
               onChange={e => onChange(idx, 'hsnSac', e.target.value)}
             />
           </Field>
-          <Field label="Unit">
-            <SearchableSelect
-              value={item.unit || 'Nos'}
-              placeholder="Select unit"
-              searchPlaceholder="Search unit..."
-              options={ITEM_UNITS}
-              onChange={val => onChange(idx, 'unit', val)}
-            />
-          </Field>
-        </div>
-
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
           <Field label="Quantity" error={qtyError}>
             <Input
               type="text"
@@ -597,15 +560,15 @@ function ItemRow({ item, idx, totalRows, errors, onChange, onSelectProduct, onRe
               onChange={e => handleDecimalChange('quantity', e.target.value)}
             />
           </Field>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <Field label="Rate (₹)" error={rateError}>
-            <Input
-              type="text"
-              inputMode="decimal"
-              placeholder="Enter rate"
+            <RateInput
               value={item.rate ?? ''}
-              error={rateError}
-              className="w-full px-3 text-right tabular-nums"
-              onChange={e => handleDecimalChange('rate', e.target.value)}
+              error={Boolean(rateError)}
+              placeholder="Enter rate"
+              onChange={val => onChange(idx, 'rate', val)}
             />
           </Field>
           <Field label="GST">
@@ -875,9 +838,9 @@ export function CreateInvoice({ invoiceId: propInvoiceId, onNavigate: propOnNavi
           const normalizedLoadedItems = inv.items?.length
             ? inv.items.map(it => ({
                 ...it,
+                name: it.name || it.description || '',
                 quantity: it.quantity !== undefined && it.quantity !== null ? String(it.quantity) : '1',
                 rate: it.rate !== undefined && it.rate !== null ? String(it.rate) : '',
-                unit: it.unit || 'Nos',
               }))
             : [EMPTY_ITEM()];
           setItems(normalizedLoadedItems);
@@ -1022,25 +985,19 @@ export function CreateInvoice({ invoiceId: propInvoiceId, onNavigate: propOnNavi
     setItems(prev => {
       const next = [...prev];
       const existing = next[idx] || EMPTY_ITEM();
-      const qtyStr =
-        existing.quantity !== undefined && existing.quantity !== null && String(existing.quantity).trim() !== ''
-          ? String(existing.quantity)
-          : '1';
       next[idx] = {
         ...existing,
-        description: prod.name
-          ? `${prod.name}${prod.description ? `\n${prod.description}` : ''}`
-          : existing.description,
+        name: prod.name || existing.name || '',
         hsnSac: prod.hsnSac || '',
-        unit: prod.unit || 'Nos',
         rate: prod.rate !== undefined && prod.rate !== null ? String(prod.rate) : '',
         gstRate: Number(prod.gstRate ?? 18),
-        quantity: qtyStr,
+        quantity: '1',
       };
       return next;
     });
     setErrors(p => {
       const c = { ...p };
+      delete c[`item_${idx}_name`];
       delete c[`item_${idx}_description`];
       delete c[`item_${idx}_rate`];
       delete c[`item_${idx}_quantity`];
@@ -1099,7 +1056,7 @@ export function CreateInvoice({ invoiceId: propInvoiceId, onNavigate: propOnNavi
         errs.items = 'At least one item is required.';
       } else {
         items.forEach((item, idx) => {
-          if (!item.description?.trim()) errs[`item_${idx}_description`] = 'Required.';
+          if (!(item.name || item.description || '').trim()) errs[`item_${idx}_name`] = 'Required.';
           if (isNaN(parseFloat(item.quantity)) || parseFloat(item.quantity) <= 0) errs[`item_${idx}_quantity`] = '> 0';
           if (isNaN(parseFloat(item.rate))     || parseFloat(item.rate)     < 0) errs[`item_${idx}_rate`]     = '≥ 0';
         });

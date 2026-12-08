@@ -18,6 +18,7 @@ import {
   Field, Input, Button, Textarea,
 } from '../invoice/InvoiceEditorUI';
 import { SearchableSelect } from '../ui/SearchableSelect';
+import { RateInput } from '../ui/RateInput';
 import { GST_RATES } from '../../gst/taxRules';
 import { useUnsavedChanges } from '../../utils/useUnsavedChanges';
 
@@ -361,31 +362,21 @@ export function ProductDrawer({
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               {/* Default rate */}
               <Field label="Default rate" htmlFor="product-rate" optional error={errors.rate}>
-                <div className={`flex h-10 rounded-lg border ${errors.rate ? 'border-danger' : 'border-border'} bg-surface overflow-hidden focus-within:ring-2 focus-within:ring-accent focus-within:border-accent`}>
-                  <span className="flex items-center px-3 text-sm font-medium text-muted border-r border-border bg-bg shrink-0 select-none">
-                    ₹
-                  </span>
-                  <input
-                    id="product-rate"
-                    name="rate"
-                    type="text"
-                    inputMode="decimal"
-                    value={form.rate}
-                    placeholder="0.00"
-                    onChange={(e) => {
-                      const v = e.target.value;
-                      if (v === '' || /^\d*\.?\d*$/.test(v)) set('rate', v);
-                    }}
-                    onBlur={() => {
-                      if (form.rate !== '' && isNaN(parseFloat(form.rate))) {
-                        setErrors((prev) => ({ ...prev, rate: 'Enter a valid number.' }));
-                      } else {
-                        setErrors((prev) => { const { rate: _, ...rest } = prev; return rest; });
-                      }
-                    }}
-                    className="flex-1 h-full px-3 text-sm font-normal text-text bg-transparent placeholder:text-faint focus:outline-none text-right tabular-nums"
-                  />
-                </div>
+                <RateInput
+                  id="product-rate"
+                  name="rate"
+                  value={form.rate}
+                  placeholder="Enter rate"
+                  error={Boolean(errors.rate)}
+                  onChange={(val) => set('rate', val)}
+                  onBlur={() => {
+                    if (form.rate !== '' && isNaN(parseFloat(form.rate))) {
+                      setErrors((prev) => ({ ...prev, rate: 'Enter a valid number.' }));
+                    } else {
+                      setErrors((prev) => { const { rate: _, ...rest } = prev; return rest; });
+                    }
+                  }}
+                />
               </Field>
 
               {/* Unit */}

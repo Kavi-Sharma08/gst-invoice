@@ -30,13 +30,12 @@ export const INVOICE_DOC_PAGE = {
 
 // Exact column order and relative widths (sum = 100%)
 export const INVOICE_DOC_COLUMNS = [
-  { key: 'sn', label: 'S.N', widthPct: 5, align: 'center' },
-  { key: 'description', label: 'Description of Goods', widthPct: 30, align: 'left' },
-  { key: 'hsn', label: 'HSN/SAC\nCode', widthPct: 12, align: 'center' },
+  { key: 'sn', label: 'S.N', widthPct: 6, align: 'center' },
+  { key: 'name', label: 'Product/Service Name', widthPct: 37, align: 'left' },
+  { key: 'hsn', label: 'HSN/SAC\nCode', widthPct: 13, align: 'center' },
   { key: 'quantity', label: 'Quantity', widthPct: 12, align: 'right' },
-  { key: 'unit', label: 'Unit', widthPct: 8, align: 'center' },
-  { key: 'price', label: 'Price', widthPct: 14, align: 'right' },
-  { key: 'amount', label: 'Amount', widthPct: 19, align: 'right' },
+  { key: 'rate', label: 'Rate', widthPct: 14, align: 'right' },
+  { key: 'amount', label: 'Amount', widthPct: 18, align: 'right' },
 ];
 
 export const INVOICE_DOC_LABELS = {
@@ -201,10 +200,10 @@ export function prepareInvoiceDocumentData(invoice = {}) {
     const gstRate = Number(it.gstRate ?? 0);
     return {
       sn: idx + 1,
+      name: it.name || it.description || '',
       description: it.description || '',
       hsnSac: it.hsnSac || '',
       quantity: qty,
-      unit: (it.unit && String(it.unit).trim()) || 'Nos',
       rate,
       amount,
       gstRate,

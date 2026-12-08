@@ -326,7 +326,7 @@ describe('Invoices Module Server Rules & Business Logic', () => {
       });
 
       expect(draft.reverseCharge).toBe('N');
-      expect(draft.items[0].unit).toBe('Nos');
+      expect(draft.items[0].unit).toBe('');
 
       const updated = await updateDraftInvoice(userId, draft.id, {
         reverseCharge: 'Y',
@@ -424,7 +424,20 @@ describe('Invoices Module Server Rules & Business Logic', () => {
       expect(fetched.reverseCharge).toBe('N');
       expect(fetched.shipTo).toBeDefined();
       expect(fetched.transport).toBeDefined();
-      expect(fetched.items[0].unit).toBe('Nos');
+      expect(fetched.items[0].unit).toBe('');
+    });
+
+    it('creates a draft invoice using item name without description or unit', async () => {
+      const userId = 'test_user_name_only';
+      const draft = await createDraftInvoice(userId, {
+        customer: { name: 'VR AUTOTECH INDIA', state: 'Delhi' },
+        placeOfSupply: 'Delhi',
+        items: [{ name: 'Cloud Consulting', hsnSac: '9983', quantity: 2, rate: 1500, gstRate: 18 }]
+      });
+
+      expect(draft.items[0].name).toBe('Cloud Consulting');
+      expect(draft.items[0].unit).toBe('');
+      expect(draft.taxableAmount).toBe(3000);
     });
 
     it('duplicateInvoice copies shipTo, transport, reverseCharge, and item units into a new Draft', async () => {
