@@ -82,7 +82,7 @@ export function AceternitySidebar() {
   return (
     <>
       {/* ── 1. MOBILE TOP BAR (< md): full width, h-14, sticky top-0 ── */}
-      <div className="md:hidden sticky top-0 z-40 w-full h-14 bg-surface border-b border-border px-4 flex items-center justify-between shrink-0">
+      <div className="no-print md:hidden sticky top-0 z-40 w-full h-14 bg-surface border-b border-border px-4 flex items-center justify-between shrink-0">
         <Link
           to={PATHS.APP.DASHBOARD}
           className="flex items-center gap-2 font-semibold text-text text-base shrink-0"
@@ -109,10 +109,10 @@ export function AceternitySidebar() {
         </div>
       </div>
 
-      {/* ── 2. MOBILE OFF-CANVAS DRAWER (< md): fixed w-72, backdrop bg-black/50 ── */}
+      {/* ── 2. MOBILE OFF-CANVAS DRAWER (< md): fixed w-72, backdrop ── */}
       {mobileOpen && (
         <div
-          className="fixed inset-0 z-50 bg-black/50 transition-opacity md:hidden"
+          className="fixed inset-0 z-50 bg-[var(--backdrop)] transition-opacity md:hidden"
           onClick={() => setMobileOpen(false)}
           aria-hidden="true"
         />
@@ -160,10 +160,10 @@ export function AceternitySidebar() {
                 key={item.to}
                 to={item.to}
                 onClick={() => setMobileOpen(false)}
-                className={`flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors ${
+                className={`relative flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors ${
                   active
-                    ? 'bg-border text-text font-semibold'
-                    : 'text-muted hover:text-text hover:bg-border/40'
+                    ? 'bg-surface-hover text-text font-semibold before:content-[""] before:absolute before:left-0 before:top-1.5 before:bottom-1.5 before:w-0.5 before:bg-accent before:rounded-full'
+                    : 'text-muted hover:text-text hover:bg-surface-hover'
                 }`}
               >
                 <Icon className="w-4 h-4 shrink-0" />
@@ -178,10 +178,10 @@ export function AceternitySidebar() {
           <NavLink
             to={PATHS.APP.SETTINGS}
             onClick={() => setMobileOpen(false)}
-            className={`flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors ${
+            className={`relative flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors ${
               isLinkActive(PATHS.APP.SETTINGS)
-                ? 'bg-border text-text font-semibold'
-                : 'text-muted hover:text-text hover:bg-border/40'
+                ? 'bg-surface-hover text-text font-semibold before:content-[""] before:absolute before:left-0 before:top-1.5 before:bottom-1.5 before:w-0.5 before:bg-accent before:rounded-full'
+                : 'text-muted hover:text-text hover:bg-surface-hover'
             }`}
           >
             <Settings className="w-4 h-4 shrink-0" />
@@ -204,7 +204,7 @@ export function AceternitySidebar() {
       </aside>
 
       {/* ── 3. TABLET (md to lg, 768px-1023px): w-16 icon rail in flow; expanding overlays content ── */}
-      <div className="hidden md:block lg:hidden w-16 shrink-0 relative z-30">
+      <div className="no-print hidden md:block lg:hidden w-16 shrink-0 relative z-30">
         <aside
           className="w-16 hover:w-60 focus-within:w-60 absolute inset-y-0 left-0 h-dvh bg-surface border-r border-border transition-[width] duration-300 ease-in-out flex flex-col p-3 overflow-hidden hover:shadow-2xl focus-within:shadow-2xl group"
         >
@@ -231,10 +231,10 @@ export function AceternitySidebar() {
                   key={item.to}
                   to={item.to}
                   title={item.label}
-                  className={`flex items-center h-10 px-2.5 rounded-lg text-sm font-medium transition-colors ${
+                  className={`relative flex items-center h-10 px-2.5 rounded-lg text-sm font-medium transition-colors ${
                     active
-                      ? 'bg-border text-text font-semibold'
-                      : 'text-muted hover:text-text hover:bg-border/40'
+                      ? 'bg-surface-hover text-text font-semibold before:content-[""] before:absolute before:left-0 before:top-1.5 before:bottom-1.5 before:w-0.5 before:bg-accent before:rounded-full'
+                      : 'text-muted hover:text-text hover:bg-surface-hover'
                   }`}
                 >
                   <span className="w-5 flex items-center justify-center shrink-0">
@@ -253,10 +253,10 @@ export function AceternitySidebar() {
             <NavLink
               to={PATHS.APP.SETTINGS}
               title="Settings"
-              className={`flex items-center h-10 px-2.5 rounded-lg text-sm font-medium transition-colors ${
+              className={`relative flex items-center h-10 px-2.5 rounded-lg text-sm font-medium transition-colors ${
                 isLinkActive(PATHS.APP.SETTINGS)
-                  ? 'bg-border text-text font-semibold'
-                  : 'text-muted hover:text-text hover:bg-border/40'
+                  ? 'bg-surface-hover text-text font-semibold before:content-[""] before:absolute before:left-0 before:top-1.5 before:bottom-1.5 before:w-0.5 before:bg-accent before:rounded-full'
+                  : 'text-muted hover:text-text hover:bg-surface-hover'
               }`}
             >
               <span className="w-5 flex items-center justify-center shrink-0">
@@ -284,7 +284,7 @@ export function AceternitySidebar() {
 
       {/* ── 4. DESKTOP (lg and up, >= 1024px): w-60 in flow, collapsible to w-16, resizes smoothly ── */}
       <aside
-        className={`hidden lg:flex flex-col shrink-0 h-dvh sticky top-0 bg-surface border-r border-border transition-[width] duration-300 ease-in-out overflow-hidden p-3 z-20 ${
+        className={`no-print hidden lg:flex flex-col shrink-0 h-dvh sticky top-0 bg-surface border-r border-border transition-[width] duration-300 ease-in-out overflow-hidden p-3 z-20 ${
           isCollapsed ? 'w-16' : 'w-60'
         }`}
       >
@@ -341,10 +341,10 @@ export function AceternitySidebar() {
                 key={item.to}
                 to={item.to}
                 title={isCollapsed ? item.label : undefined}
-                className={`flex items-center h-10 px-2.5 rounded-lg text-sm font-medium transition-colors ${
+                className={`relative flex items-center h-10 px-2.5 rounded-lg text-sm font-medium transition-colors ${
                   active
-                    ? 'bg-border text-text font-semibold'
-                    : 'text-muted hover:text-text hover:bg-border/40'
+                    ? 'bg-surface-hover text-text font-semibold before:content-[""] before:absolute before:left-0 before:top-1.5 before:bottom-1.5 before:w-0.5 before:bg-accent before:rounded-full'
+                    : 'text-muted hover:text-text hover:bg-surface-hover'
                 }`}
               >
                 <span className="w-5 flex items-center justify-center shrink-0">

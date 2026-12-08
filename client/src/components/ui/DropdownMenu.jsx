@@ -99,7 +99,7 @@ export function DropdownMenu({
           >
             {/* Backdrop */}
             <div
-              className="fixed inset-0 bg-black/60 transition-opacity"
+              className="fixed inset-0 bg-[var(--backdrop)] transition-opacity"
               aria-hidden="true"
               onClick={() => setOpen(false)}
             />
@@ -108,7 +108,7 @@ export function DropdownMenu({
             <div
               role="menu"
               aria-label={ariaLabel}
-              className="relative z-10 w-full rounded-t-2xl border-t border-border bg-surface p-4 shadow-2xl space-y-1 pb-[calc(1.25rem+env(safe-area-inset-bottom,0px))] animate-in slide-in-from-bottom duration-200"
+              className="relative z-10 w-full rounded-t-2xl border-t border-border bg-surface p-4 shadow-[var(--shadow-elevated)] space-y-1 pb-[calc(1.25rem+env(safe-area-inset-bottom,0px))] animate-in slide-in-from-bottom duration-200"
               onClick={(e) => e.stopPropagation()}
             >
               <div className="flex items-center justify-between pb-2 mb-2 border-b border-border">
@@ -160,7 +160,7 @@ export function DropdownMenu({
             align={align}
             sideOffset={4}
             collisionPadding={8}
-            className="z-50 min-w-48 rounded-lg border border-border bg-surface py-1 shadow-2xl focus:outline-none animate-in fade-in-0 zoom-in-95 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95"
+            className="z-50 min-w-48 rounded-lg border border-border bg-surface py-1 shadow-[var(--shadow-elevated)] focus:outline-none animate-in fade-in-0 zoom-in-95 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95"
             onClick={(e) => e.stopPropagation()}
           >
             {validItems.map((item, idx) => {

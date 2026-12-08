@@ -16,12 +16,19 @@
   --color-muted: var(--muted);
   --color-ring-muted: var(--ring-muted);
   --color-accent: var(--accent);
+  --color-accent-hover: var(--accent-hover);
   --color-accent-text: var(--accent-text);
   --color-accent-soft-bg: var(--accent-soft-bg);
   --color-accent-soft-text: var(--accent-soft-text);
   --color-success: var(--success);
+  --color-success-bg: var(--success-bg);
   --color-warning: var(--warning);
+  --color-warning-bg: var(--warning-bg);
   --color-danger: var(--danger);
+  --color-danger-bg: var(--danger-bg);
+  --color-danger-btn: var(--danger-btn);
+  --color-info: var(--info);
+  --color-info-bg: var(--info-bg);
 
   /* Semantic aliases for the invoice editor */
   --color-bg:      var(--background);
@@ -35,25 +42,37 @@
 }
 
 :root {
-  /* Dark color tokens as specified */
-  --background:        #09090B;
-  --surface:           #111113;
-  --surface-recessed:  #0C0C0E;
-  --surface-hover:     #1F1F23;
-  --surface-active:    #27272A;
-  --border:            #27272A;
-  --border-subtle:     #1F1F23;
-  --foreground:        #FAFAFA;
-  --muted:             #A1A1AA;
-  --faint:             #52525B;
-  --ring-muted:        #3F3F46;
+  /* Light theme semantic tokens */
+  --background:        #F6F7F9;
+  --surface:           #FFFFFF;
+  --surface-recessed:  #F2F4F7;
+  --surface-hover:     #F2F4F7;
+  --surface-active:    #EAECF0;
+  --border:            #E4E7EC;
+  --border-subtle:     #EAECF0;
+  --foreground:        #101828;
+  --muted:             #475467;
+  --faint:             #98A2B3;
+  --ring-muted:        #D0D5DD;
   --accent:            #4F46E5;
-  --accent-text:       #818CF8;
-  --accent-soft-bg:    #1E1B4B;
-  --accent-soft-text:  #A5B4FC;
-  --success:           #4ADE80;
-  --warning:           #FBBF24;
-  --danger:            #F87171;
+  --accent-hover:      #4338CA;
+  --accent-text:       #4F46E5;
+  --accent-soft-bg:    #EEF2FF;
+  --accent-soft-text:  #3538CD;
+  --success:           #067647;
+  --success-bg:        #ECFDF3;
+  --warning:           #B54708;
+  --warning-bg:        #FFFAEB;
+  --danger:            #B42318;
+  --danger-bg:         #FEF3F2;
+  --danger-btn:        #D92D20;
+  --info:              #3538CD;
+  --info-bg:           #EEF4FF;
+
+  /* Shadows & Backdrops */
+  --shadow-card:       0 1px 2px rgba(16, 24, 40, 0.06);
+  --shadow-elevated:   0 10px 25px -5px rgba(16, 24, 40, 0.1), 0 4px 10px -6px rgba(16, 24, 40, 0.06);
+  --backdrop:          rgba(16, 24, 40, 0.4);
 
   /* Aliases for backwards compatibility */
   --bg: var(--background);
@@ -67,9 +86,9 @@
   --warn: var(--warning);
   --warnt: var(--warning);
   --badt: var(--danger);
-  --hdr: rgba(9, 9, 11, 0.88);
+  --hdr: rgba(255, 255, 255, 0.9);
 
-  color-scheme: dark;
+  color-scheme: light;
 }
 
 @layer base {
@@ -80,7 +99,7 @@
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     letter-spacing: -0.011em;
-    color-scheme: dark;
+    color-scheme: light;
   }
 
   body {
@@ -98,7 +117,7 @@
     color: var(--foreground);
   }
 
-  /* Strict rule: Headings use weight 600 and body text 400. Do not use weight 700 or higher anywhere */
+  /* Headings use weight 600 and body text 400 in app UI; invoice document overrides locally */
   b, strong, .font-bold, .font-extrabold, .font-black {
     font-weight: 600;
   }
@@ -107,13 +126,50 @@
     font-family: inherit;
   }
 
+  input::placeholder,
+  textarea::placeholder {
+    color: var(--faint);
+    opacity: 1;
+  }
+
+  input:disabled,
+  select:disabled,
+  textarea:disabled,
+  button:disabled {
+    cursor: not-allowed;
+  }
+
+  input:disabled,
+  select:disabled,
+  textarea:disabled {
+    background-color: var(--surface-recessed);
+    color: var(--muted);
+  }
+
+  /* Light browser autofill styling */
+  input:-webkit-autofill,
+  input:-webkit-autofill:hover,
+  input:-webkit-autofill:focus,
+  textarea:-webkit-autofill,
+  select:-webkit-autofill {
+    -webkit-text-fill-color: var(--foreground);
+    -webkit-box-shadow: 0 0 0px 1000px var(--surface) inset;
+    transition: background-color 5000s ease-in-out 0s;
+  }
+
+  /* Native date & select icons visible on light */
+  input[type="date"],
+  select {
+    color-scheme: light;
+  }
+
   :focus-visible {
     outline: 2px solid var(--accent);
     outline-offset: 2px;
   }
 
   ::selection {
-    background: var(--surface-active);
+    background: var(--accent-soft-bg);
     color: var(--foreground);
   }
 }
@@ -123,12 +179,24 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* Glide Visual Design Utilities adapted to dark tokens */
+/* Skeleton shimmer (#EAECF0 to #F2F4F7) */
+@keyframes shimmer {
+  0% { background-position: -200% 0; }
+  100% { background-position: 200% 0; }
+}
+
+.skeleton-shimmer {
+  background: linear-gradient(90deg, #EAECF0 25%, #F2F4F7 50%, #EAECF0 75%);
+  background-size: 200% 100%;
+  animation: shimmer 1.5s infinite linear;
+}
+
+/* Glide Visual Design Utilities adapted to light tokens */
 .glide-card {
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: 1rem;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.4);
+  box-shadow: var(--shadow-card);
   transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
@@ -136,13 +204,13 @@
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: 1rem;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.4);
+  box-shadow: var(--shadow-card);
   transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .glide-card-hover:hover {
   border-color: var(--ring-muted);
-  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.6);
+  box-shadow: var(--shadow-elevated);
   transform: translateY(-1px);
 }
 
@@ -151,7 +219,7 @@
   transition: all 0.18s ease;
 }
 
-/* Custom subtle scrollbar */
+/* Light scrollbars */
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;
@@ -160,18 +228,26 @@
   background: var(--background);
 }
 ::-webkit-scrollbar-thumb {
-  background: var(--border);
+  background: var(--ring-muted);
   border-radius: 9999px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: var(--ring-muted);
+  background: var(--faint);
 }
 
-/* Custom print media styles for invoice printing */
+/* Print media styles for A4 invoice printing */
+@page {
+  size: A4 portrait;
+  margin: 10mm;
+}
+
 @media print {
+  html,
   body {
     background: #ffffff !important;
     color: #000000 !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
   }
 
   .no-print {
@@ -189,5 +265,6 @@
     margin: 0 !important;
     max-width: 100% !important;
     width: 100% !important;
+    background: #ffffff !important;
   }
 }

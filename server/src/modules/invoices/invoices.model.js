@@ -50,6 +50,27 @@ const businessSnapshotSchema = new mongoose.Schema(
   { _id: false }
 );
 
+const shipToSchema = new mongoose.Schema(
+  {
+    name: { type: String, trim: true, default: '' },
+    address: { type: String, trim: true, default: '' },
+    gstin: { type: String, trim: true, default: '' },
+    state: { type: String, trim: true, default: '' }
+  },
+  { _id: false }
+);
+
+const transportSchema = new mongoose.Schema(
+  {
+    transport: { type: String, trim: true, default: '' },
+    vehicleNo: { type: String, trim: true, default: '' },
+    station: { type: String, trim: true, default: '' },
+    ewayBillNo: { type: String, trim: true, default: '' },
+    grrNo: { type: String, trim: true, default: '' }
+  },
+  { _id: false }
+);
+
 const invoiceSchema = new mongoose.Schema(
   {
     userId: {
@@ -95,6 +116,19 @@ const invoiceSchema = new mongoose.Schema(
       type: String,
       enum: ['INTRA', 'INTER'],
       default: 'INTRA'
+    },
+    reverseCharge: {
+      type: String,
+      enum: ['Y', 'N'],
+      default: 'N'
+    },
+    shipTo: {
+      type: shipToSchema,
+      default: () => ({})
+    },
+    transport: {
+      type: transportSchema,
+      default: () => ({})
     },
     customer: {
       type: customerSnapshotSchema,

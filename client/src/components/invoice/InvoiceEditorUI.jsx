@@ -133,10 +133,10 @@ export function Button({
   };
 
   const variants = {
-    primary:   'bg-accent text-text hover:opacity-90',
-    secondary: 'border border-border bg-surface text-text hover:bg-border',
-    ghost:     'text-muted hover:text-text hover:bg-surface',
-    danger:    'text-danger hover:bg-danger/10',
+    primary:   'bg-accent text-white hover:bg-accent-hover',
+    secondary: 'border border-border bg-surface text-text hover:bg-surface-hover',
+    ghost:     'text-muted hover:text-text hover:bg-surface-hover',
+    danger:    'bg-[var(--danger-btn)] text-white hover:opacity-90',
   };
 
   return (

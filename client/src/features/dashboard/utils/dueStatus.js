@@ -24,12 +24,12 @@ export function getDueStatus(dueDate, now = new Date()) {
   if (diffDays === 0) {
     return {
       label: 'Due today',
-      className: 'text-amber-500 font-medium',
+      className: 'text-[var(--warning)] font-medium',
     };
   }
   return {
     label: `Due in ${diffDays} ${diffDays === 1 ? 'day' : 'days'}`,
-    className: 'text-amber-500 font-medium',
+    className: 'text-[var(--warning)] font-medium',
   };
 }
 

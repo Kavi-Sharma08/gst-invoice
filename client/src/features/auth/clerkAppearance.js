@@ -1,34 +1,31 @@
-import { dark } from '@clerk/themes';
-
 /**
  * Shared Clerk appearance configuration.
- * Uses Clerk's dark base theme with customized variables and element styles
- * to match BillGST's dark design tokens across SignIn, SignUp, and UserButton.
+ * Configured for BillGST's light design tokens across SignIn, SignUp, and UserButton.
  */
 export const clerkAppearance = {
-  baseTheme: dark,
   variables: {
     colorPrimary: '#4F46E5',
-    colorBackground: '#111113',
-    colorText: '#F5F5F7',
-    colorTextSecondary: '#A1A1AA',
-    colorInputBackground: '#09090B',
-    colorInputText: '#FAFAFA',
-    colorNeutral: '#FAFAFA',
-    borderRadius: '0.75rem',
+    colorBackground: '#FFFFFF',
+    colorText: '#101828',
+    colorTextSecondary: '#475467',
+    colorInputBackground: '#FFFFFF',
+    colorInputText: '#101828',
+    colorNeutral: '#101828',
+    borderRadius: '0.5rem',
   },
   elements: {
-    card: 'shadow-sm border border-[#27272A] bg-[#111113]',
+    card: 'shadow-[0_10px_25px_-5px_rgba(16,24,40,0.1)] border border-[#E4E7EC] bg-[#FFFFFF]',
     socialButtonsBlockButton: {
-      color: '#F5F5F7',
-      borderColor: 'rgba(255, 255, 255, 0.15)',
+      color: '#101828',
+      borderColor: '#D0D5DD',
+      backgroundColor: '#FFFFFF',
     },
     socialButtonsBlockButtonText: {
-      color: '#F5F5F7',
+      color: '#101828',
       fontWeight: 500,
     },
+    userButtonPopoverCard: 'shadow-[0_10px_25px_-5px_rgba(16,24,40,0.1)] border border-[#E4E7EC] bg-[#FFFFFF]',
   },
 };
 
 export default clerkAppearance;
-

@@ -52,6 +52,7 @@ import { PageHeader } from '../components/layout/PageHeader';
 import { Button } from '../components/invoice/InvoiceEditorUI';
 import { DropdownMenu } from '../components/ui/DropdownMenu';
 import { ConfirmDialog } from '../components/ui/ConfirmDialog';
+import { InvoiceDocument } from '../components/invoice/document/InvoiceDocument';
 
 export function InvoiceDetails({ invoiceId: propInvoiceId, onNavigate: propOnNavigate }) {
   const params = useParams();
@@ -527,7 +528,7 @@ export function InvoiceDetails({ invoiceId: propInvoiceId, onNavigate: propOnNav
     activityEvents.push({
       label: 'Invoice issued',
       date: formatDate(invoice.issuedAt || invoice.invoiceDate),
-      dotClass: 'bg-indigo-400'
+      dotClass: 'bg-[var(--info)]'
     });
   }
   const paidTimestamp = invoice.paidAt || (invoice.status === 'Paid' ? invoice.updatedAt : null);
@@ -535,7 +536,7 @@ export function InvoiceDetails({ invoiceId: propInvoiceId, onNavigate: propOnNav
     activityEvents.push({
       label: 'Marked as paid',
       date: formatDate(paidTimestamp),
-      dotClass: 'bg-emerald-400'
+      dotClass: 'bg-[var(--success)]'
     });
   }
   const cancelledTimestamp = invoice.cancelledAt || (invoice.status === 'Cancelled' ? invoice.updatedAt : null);
@@ -586,7 +587,8 @@ export function InvoiceDetails({ invoiceId: propInvoiceId, onNavigate: propOnNav
     <div className="w-full bg-bg text-text font-sans flex flex-col min-h-full">
       <div className="max-w-screen-xl mx-auto w-full px-4 sm:px-6 py-6 space-y-6 pb-28 lg:pb-12 flex-1 flex flex-col">
         {/* ── 1. Page Header ──────────────────────────────────────────────── */}
-        <PageHeader
+        <div className="no-print">
+          <PageHeader
           title={invoiceTitle}
           backLink={{
             label: 'Invoices',
@@ -634,9 +636,10 @@ export function InvoiceDetails({ invoiceId: propInvoiceId, onNavigate: propOnNav
             </div>
           }
         />
+        </div>
 
         {/* ── 2. Compact Summary Strip (< lg) ─────────────────────────────── */}
-        <div className="lg:hidden rounded-xl border border-border bg-surface p-3.5 flex items-center justify-between gap-3 text-xs">
+        <div className="no-print lg:hidden rounded-xl border border-border bg-surface p-3.5 flex items-center justify-between gap-3 text-xs">
           <div className="min-w-0 flex-1">
             <span className="text-[11px] text-muted block">Customer</span>
             {hasRealCustomerId ? (
@@ -661,7 +664,7 @@ export function InvoiceDetails({ invoiceId: propInvoiceId, onNavigate: propOnNav
 
         {/* ── 3. Quiet Status Banners ─────────────────────────────────────── */}
         {invoice.status === 'Cancelled' && (
-          <div className="rounded-lg border border-danger/30 bg-danger/5 px-4 py-2.5 text-xs text-danger flex items-center gap-2">
+          <div className="no-print rounded-lg border border-[#FECDCA] bg-[var(--danger-bg)] px-4 py-2.5 text-xs text-danger flex items-center gap-2">
             <XCircle className="w-4 h-4 shrink-0 text-danger" />
             <span>
               Cancelled on {formatDate(invoice.cancelledAt || invoice.updatedAt)}
@@ -670,7 +673,7 @@ export function InvoiceDetails({ invoiceId: propInvoiceId, onNavigate: propOnNav
         )}
 
         {invoice.status === 'Draft' && (
-          <div className="rounded-lg border border-border bg-surface/50 px-4 py-2.5 text-xs text-muted flex items-center gap-2">
+          <div className="no-print rounded-lg border border-border bg-surface px-4 py-2.5 text-xs text-muted flex items-center gap-2">
             <AlertCircle className="w-4 h-4 shrink-0 text-muted" />
             <span>Draft. Not yet issued.</span>
           </div>
@@ -678,327 +681,17 @@ export function InvoiceDetails({ invoiceId: propInvoiceId, onNavigate: propOnNav
 
         {/* ── 4. Main Two-Column Layout ───────────────────────────────────── */}
         <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_320px] gap-8 items-start">
-          {/* ══ MAIN COLUMN: Document Sheet in one surface container ════════ */}
+          {/* ══ MAIN COLUMN: White Document Sheet on page background ════════ */}
           <main className="min-w-0">
-            <div className="relative rounded-xl border border-border bg-surface p-6 sm:p-10 overflow-hidden text-xs text-text shadow-xs print-page">
-              {/* Large muted DRAFT or CANCELLED watermark stamp */}
-              {(invoice.status === 'Cancelled' || invoice.status === 'Draft') && (
-                <div
-                  aria-hidden="true"
-                  className="pointer-events-none absolute inset-0 flex items-center justify-center select-none overflow-hidden z-0"
-                >
-                  <span className="text-7xl sm:text-9xl font-black uppercase tracking-widest text-muted/[0.08] dark:text-muted/[0.12] -rotate-12">
-                    {invoice.status === 'Cancelled' ? 'CANCELLED' : 'DRAFT'}
-                  </span>
-                </div>
-              )}
-
-              {/* Document Inner Surface */}
-              <div className="relative z-10 space-y-5">
-                {/* Header */}
-                <div className="flex items-start justify-between border-b border-border pb-5 gap-4">
-                  <div className="flex items-center gap-3">
-                    <div className="w-8 h-8 rounded-lg bg-text text-bg flex items-center justify-center font-bold text-sm shrink-0">
-                      ₹
-                    </div>
-                    <div>
-                      <h2 className="text-lg sm:text-xl font-bold tracking-tight text-text uppercase">
-                        Tax Invoice
-                      </h2>
-                      <p className="text-[11px] text-muted mt-0.5">Original for Recipient · Rule 46 of CGST Rules</p>
-                    </div>
-                  </div>
-                  <div className="text-right shrink-0">
-                    <p className="text-[11px] text-muted font-medium">Original for Recipient</p>
-                    <p className="text-[10px] text-faint">Section 31 CGST Act</p>
-                  </div>
-                </div>
-
-                {/* Business & Invoice Details Grid */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 py-2 border-b border-border">
-                  {/* Supplier Details */}
-                  <div className="space-y-1">
-                    <span className="text-[10px] font-semibold uppercase tracking-wider text-muted block">
-                      Billed By (Supplier)
-                    </span>
-                    <h3 className="text-sm font-bold text-text">
-                      {business.businessName || 'Business Name'}
-                    </h3>
-                    {business.gstin && (
-                      <p className="text-[11px] text-text tabular-nums">
-                        <span className="text-muted">GSTIN:</span> {business.gstin}
-                      </p>
-                    )}
-                    {business.pan && (
-                      <p className="text-[11px] text-text tabular-nums">
-                        <span className="text-muted">PAN:</span> {business.pan}
-                      </p>
-                    )}
-                    {business.address && (
-                      <p className="text-muted whitespace-pre-line leading-relaxed">
-                        {business.address}
-                      </p>
-                    )}
-                    {business.state && (
-                      <p className="text-muted">
-                        <span>State:</span> {business.state}
-                      </p>
-                    )}
-                    {(business.phone || business.email) && (
-                      <p className="text-muted text-[11px]">
-                        {[business.phone, business.email].filter(Boolean).join(' • ')}
-                      </p>
-                    )}
-                  </div>
-
-                  {/* Invoice Meta Grid — Plain rows separated by 1px dividers (one surface) */}
-                  <div className="divide-y divide-border/60 text-xs self-start">
-                    <div className="flex justify-between py-1.5 first:pt-0">
-                      <span className="text-muted">Invoice No:</span>
-                      <span className="font-semibold text-text tabular-nums">{invoice.invoiceNumber || '—'}</span>
-                    </div>
-                    <div className="flex justify-between py-1.5">
-                      <span className="text-muted">Invoice Date:</span>
-                      <span className="font-medium text-text tabular-nums">{formatDate(invoice.invoiceDate)}</span>
-                    </div>
-                    <div className="flex justify-between py-1.5">
-                      <span className="text-muted">Due Date:</span>
-                      <span className="font-medium text-text tabular-nums">
-                        {invoice.dueDate ? formatDate(invoice.dueDate) : 'Immediate'}
-                      </span>
-                    </div>
-                    <div className="flex justify-between py-1.5">
-                      <span className="text-muted">Place of Supply:</span>
-                      <span className="font-medium text-text">{posName || '—'}</span>
-                    </div>
-                    <div className="flex justify-between py-1.5 last:pb-0">
-                      <span className="text-muted">Tax Type:</span>
-                      <span className="font-medium text-text">
-                        {taxType === 'INTRA' ? 'Intra-State (CGST + SGST)' : 'Inter-State (IGST)'}
-                      </span>
-                    </div>
-                  </div>
-                </div>
-
-                {/* Bill To / Recipient */}
-                <div className="py-2 border-b border-border space-y-1">
-                  <span className="text-[10px] font-semibold uppercase tracking-wider text-muted block">
-                    Bill To / Recipient
-                  </span>
-                  <h3 className="text-sm font-bold text-text">
-                    {customer.name || 'Walk-in Customer'}
-                  </h3>
-                  {customer.gstin ? (
-                    <p className="text-[11px] text-text tabular-nums">
-                      <span className="text-muted">GSTIN:</span> {customer.gstin}
-                    </p>
-                  ) : (
-                    <p className="text-[11px] text-muted">
-                      Tax Status: {getCustomerTypeLabel(customer.customerType)}
-                    </p>
-                  )}
-                  {customer.address && (
-                    <p className="text-muted whitespace-pre-line leading-relaxed">
-                      {customer.address}
-                    </p>
-                  )}
-                  {customer.state && (
-                    <p className="text-muted">
-                      <span>State:</span> {customer.state}
-                    </p>
-                  )}
-                  {(customer.phone || customer.email) && (
-                    <p className="text-muted text-[11px]">
-                      {[customer.phone, customer.email].filter(Boolean).join(' • ')}
-                    </p>
-                  )}
-                </div>
-
-                {/* Line Items Table */}
-                <div className="py-2 overflow-x-auto">
-                  <table className="w-full border-collapse border border-border text-left text-xs">
-                    <thead>
-                      <tr className="bg-bg text-muted font-medium border-b border-border text-[11px] uppercase tracking-wider">
-                        <th className="py-2.5 px-3 border border-border w-10 text-center">#</th>
-                        <th className="py-2.5 px-3 border border-border text-left">Description</th>
-                        <th className="py-2.5 px-3 border border-border w-24 text-center">HSN/SAC</th>
-                        <th className="py-2.5 px-3 border border-border w-20 text-right">Qty</th>
-                        <th className="py-2.5 px-3 border border-border w-28 text-right">Rate</th>
-                        <th className="py-2.5 px-3 border border-border w-28 text-right">Taxable</th>
-                        {taxType === 'INTRA' ? (
-                          <>
-                            <th className="py-2.5 px-3 border border-border w-28 text-right">
-                              {uniformGstRate !== null ? `CGST ${uniformGstRate}%` : 'CGST'}
-                            </th>
-                            <th className="py-2.5 px-3 border border-border w-28 text-right">
-                              {uniformGstRate !== null ? `SGST ${uniformGstRate}%` : 'SGST'}
-                            </th>
-                          </>
-                        ) : (
-                          <th className="py-2.5 px-3 border border-border w-28 text-right">
-                            {uniformGstRate !== null ? `IGST ${uniformGstRate}%` : 'IGST'}
-                          </th>
-                        )}
-                        <th className="py-2.5 px-3 border border-border w-32 text-right">Total</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-border">
-                      {items.map((item, idx) => (
-                        <tr key={idx} className="hover:bg-bg/40 transition-colors">
-                          <td className="py-2.5 px-3 border border-border text-center text-muted tabular-nums">
-                            {idx + 1}
-                          </td>
-                          <td className="py-2.5 px-3 border border-border font-medium text-text whitespace-pre-line leading-relaxed">
-                            {item.description}
-                          </td>
-                          <td className="py-2.5 px-3 border border-border text-center tabular-nums text-muted">
-                            {item.hsnSac || '—'}
-                          </td>
-                          <td className="py-2.5 px-3 border border-border text-right tabular-nums text-text">
-                            {item.quantity} {item.unit || ''}
-                          </td>
-                          <td className="py-2.5 px-3 border border-border text-right tabular-nums text-text">
-                            {formatCurrency(item.rate)}
-                          </td>
-                          <td className="py-2.5 px-3 border border-border text-right tabular-nums text-text">
-                            {formatCurrency(item.taxableAmount)}
-                          </td>
-                          {taxType === 'INTRA' ? (
-                            <>
-                              <td className="py-2.5 px-3 border border-border text-right tabular-nums text-text">
-                                {uniformGstRate === null && (
-                                  <span className="text-[10px] text-muted block tabular-nums">{item.cgstRate || 0}%</span>
-                                )}
-                                <span>{formatCurrency(item.cgstAmount)}</span>
-                              </td>
-                              <td className="py-2.5 px-3 border border-border text-right tabular-nums text-text">
-                                {uniformGstRate === null && (
-                                  <span className="text-[10px] text-muted block tabular-nums">{item.sgstRate || 0}%</span>
-                                )}
-                                <span>{formatCurrency(item.sgstAmount)}</span>
-                              </td>
-                            </>
-                          ) : (
-                            <td className="py-2.5 px-3 border border-border text-right tabular-nums text-text">
-                              {uniformGstRate === null && (
-                                <span className="text-[10px] text-muted block tabular-nums">{item.igstRate || 0}%</span>
-                              )}
-                              <span>{formatCurrency(item.igstAmount)}</span>
-                            </td>
-                          )}
-                          <td className="py-2.5 px-3 border border-border text-right tabular-nums font-semibold text-text">
-                            {formatCurrency(item.totalAmount)}
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-
-                {/* Calculations & Words */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 pt-2">
-                  <div className="space-y-4">
-                    <div>
-                      <span className="text-[10px] font-semibold uppercase tracking-wider text-muted block">
-                        Total Amount in Words
-                      </span>
-                      <p className="text-xs font-medium text-text mt-1 leading-snug">
-                        {numberToWords(netTotal)}
-                      </p>
-                    </div>
-
-                    {invoice.bankDetails && (invoice.bankDetails.accountNumber || invoice.bankDetails.upiId) && (
-                      <div className="pt-3 border-t border-border/60 text-[11px] space-y-1">
-                        <span className="font-semibold text-text uppercase tracking-wider text-[10px] block">
-                          Bank Details
-                        </span>
-                        {invoice.bankDetails.bankName && (
-                          <p className="text-muted">
-                            <span className="text-faint">Bank:</span> {invoice.bankDetails.bankName}
-                            {invoice.bankDetails.branch ? ` (${invoice.bankDetails.branch})` : ''}
-                          </p>
-                        )}
-                        {invoice.bankDetails.accountNumber && (
-                          <p className="text-muted tabular-nums">
-                            <span className="text-faint">A/C No:</span> {invoice.bankDetails.accountNumber}
-                            <span className="text-faint ml-2">IFSC:</span> {invoice.bankDetails.ifscCode || '—'}
-                          </p>
-                        )}
-                        {invoice.bankDetails.upiId && (
-                          <p className="text-muted">
-                            <span className="text-faint">UPI ID:</span> {invoice.bankDetails.upiId}
-                          </p>
-                        )}
-                      </div>
-                    )}
-                  </div>
-
-                  {/* Totals block — Plain rows separated by 1px dividers (one surface) */}
-                  <div className="divide-y divide-border/60 text-xs">
-                    <div className="flex justify-between py-1.5 first:pt-0">
-                      <span className="text-muted">Taxable Value:</span>
-                      <span className="tabular-nums font-medium text-text">{formatCurrency(invoice.taxableAmount)}</span>
-                    </div>
-                    {taxType === 'INTRA' ? (
-                      <>
-                        <div className="flex justify-between py-1.5">
-                          <span className="text-muted">Total CGST:</span>
-                          <span className="tabular-nums font-medium text-text">{formatCurrency(invoice.cgst)}</span>
-                        </div>
-                        <div className="flex justify-between py-1.5">
-                          <span className="text-muted">Total SGST:</span>
-                          <span className="tabular-nums font-medium text-text">{formatCurrency(invoice.sgst)}</span>
-                        </div>
-                      </>
-                    ) : (
-                      <div className="flex justify-between py-1.5">
-                        <span className="text-muted">Total IGST:</span>
-                        <span className="tabular-nums font-medium text-text">{formatCurrency(invoice.igst)}</span>
-                      </div>
-                    )}
-                    {Math.abs(Number(invoice.roundOff || 0)) > 0.001 ? (
-                      <div className="flex justify-between py-1.5 text-muted">
-                        <span>Round Off:</span>
-                        <span className="tabular-nums">{formatCurrency(invoice.roundOff)}</span>
-                      </div>
-                    ) : null}
-                    <div className="flex justify-between py-2 text-sm font-bold text-text">
-                      <span>Grand Total:</span>
-                      <span className="tabular-nums text-base font-semibold">{formatCurrency(netTotal)}</span>
-                    </div>
-                  </div>
-                </div>
-
-                {/* Notes & Terms */}
-                {(invoice.notes || invoice.terms) && (
-                  <div className="mt-6 pt-4 border-t border-border text-[11px] text-muted space-y-1">
-                    <span className="font-semibold text-text uppercase tracking-wider text-[10px] block">
-                      Terms & Conditions
-                    </span>
-                    <p className="whitespace-pre-line leading-relaxed">{invoice.notes || invoice.terms}</p>
-                  </div>
-                )}
-
-                {/* Signatory */}
-                <div className="mt-8 pt-4 flex justify-between items-end border-t border-border">
-                  <p className="text-[10px] text-faint">
-                    This is a computer-generated tax invoice.
-                  </p>
-                  <div className="text-right">
-                    <p className="text-xs text-muted mb-8">
-                      For <span className="font-semibold text-text">{business.businessName || 'Business'}</span>
-                    </p>
-                    <p className="text-xs font-semibold text-text border-t border-border pt-1 px-4 inline-block">
-                      Authorised Signatory
-                    </p>
-                  </div>
-                </div>
+            <div className="rounded-xl border border-border bg-white p-4 sm:p-8 overflow-x-auto shadow-[var(--shadow-card)] print-page">
+              <div className="min-w-[680px] sm:min-w-0">
+                <InvoiceDocument invoice={invoice} />
               </div>
             </div>
           </main>
 
           {/* ══ SIDE PANEL: Summary, Payment, Activity (1px dividers, no cards) ══ */}
-          <aside className="w-full lg:w-[320px] shrink-0 sticky top-6 self-start rounded-xl border border-border bg-surface divide-y divide-border text-xs">
+          <aside className="no-print w-full lg:w-[320px] shrink-0 sticky top-6 self-start rounded-xl border border-border bg-surface divide-y divide-border text-xs">
             {/* Section 1: Summary */}
             <div className="p-4 space-y-3">
               <h3 className="text-xs font-semibold text-text uppercase tracking-wider">Summary</h3>
@@ -1054,7 +747,7 @@ export function InvoiceDetails({ invoiceId: propInvoiceId, onNavigate: propOnNav
                   <span
                     className={`tabular-nums ${
                       (invoice.status === 'Paid' ? netTotal : 0) > 0
-                        ? 'font-medium text-emerald-400'
+                        ? 'font-medium text-[var(--success)]'
                         : 'font-medium text-text'
                     }`}
                   >
@@ -1067,7 +760,7 @@ export function InvoiceDetails({ invoiceId: propInvoiceId, onNavigate: propOnNav
                     className={`font-semibold tabular-nums ${
                       invoice.status === 'Paid' || invoice.status === 'Cancelled'
                         ? 'text-muted'
-                        : 'text-amber-400'
+                        : 'text-[var(--warning)]'
                     }`}
                   >
                     {formatCurrency(invoice.status === 'Paid' || invoice.status === 'Cancelled' ? 0 : netTotal)}
@@ -1096,7 +789,7 @@ export function InvoiceDetails({ invoiceId: propInvoiceId, onNavigate: propOnNav
 
         {/* ── 5. Sticky Bottom Bar for Primary Action (< lg) ──────────────── */}
         {primaryActionButton && (
-          <div className="lg:hidden fixed bottom-0 left-0 right-0 p-3 bg-surface/90 backdrop-blur-md border-t border-border z-20 pb-[max(0.75rem,env(safe-area-inset-bottom))] flex items-center justify-end gap-3 shadow-lg">
+          <div className="no-print lg:hidden fixed bottom-0 left-0 right-0 p-3 bg-surface/90 backdrop-blur-md border-t border-border z-20 pb-[max(0.75rem,env(safe-area-inset-bottom))] flex items-center justify-end gap-3 shadow-lg">
             {invoice.status === 'Draft' && (
               <Button
                 variant="secondary"
@@ -1178,11 +871,11 @@ export function InvoiceDetails({ invoiceId: propInvoiceId, onNavigate: propOnNav
 
       {/* ── Email Modal ─────────────────────────────────────────────────── */}
       {isEmailModalOpen && (
-        <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-50 bg-[var(--backdrop)] backdrop-blur-xs flex items-center justify-center p-4">
           <div className="bg-surface text-text rounded-xl shadow-xl border border-border w-full max-w-md overflow-hidden animate-in fade-in zoom-in-95 duration-150">
             <div className="flex items-center justify-between px-5 py-4 border-b border-border bg-bg/50">
               <div className="flex items-center gap-2">
-                <div className="w-8 h-8 rounded-lg bg-accent text-text flex items-center justify-center">
+                <div className="w-8 h-8 rounded-lg bg-accent text-white flex items-center justify-center">
                   <Mail className="w-4 h-4" />
                 </div>
                 <div>
@@ -1204,8 +897,8 @@ export function InvoiceDetails({ invoiceId: propInvoiceId, onNavigate: propOnNav
                 <div
                   className={`p-3 rounded-lg text-xs flex items-start gap-2 ${
                     emailFeedback.type === 'success'
-                      ? 'bg-emerald-500/10 border border-emerald-500/20 text-emerald-400'
-                      : 'bg-danger/10 border border-danger/20 text-danger'
+                      ? 'bg-[var(--success-bg)] border border-[#ABEFC6] text-[var(--success)]'
+                      : 'bg-[var(--danger-bg)] border border-[#FECDCA] text-[var(--danger)]'
                   }`}
                 >
                   {emailFeedback.type === 'success' ? (

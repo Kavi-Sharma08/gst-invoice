@@ -435,7 +435,7 @@ export function CustomerDetails({ onNavigate: propOnNavigate }) {
               {customer.isArchived && (
                 <span
                   title="This customer is archived"
-                  className="inline-flex items-center text-xs font-medium px-2 py-0.5 rounded-md border border-amber-500/20 bg-amber-500/10 text-amber-500"
+                  className="inline-flex items-center text-xs font-medium px-2 py-0.5 rounded-md border border-[#FEDF89] bg-[var(--warning-bg)] text-[var(--warning)]"
                 >
                   Archived
                 </span>
@@ -524,7 +524,7 @@ export function CustomerDetails({ onNavigate: propOnNavigate }) {
           {/* Paid */}
           <div className="p-3 sm:p-4 space-y-1 min-w-0">
             <span className="text-xs sm:text-[13px] font-medium text-muted flex items-center truncate">
-              <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 mr-1.5 shrink-0" aria-hidden="true" />
+              <span className="w-1.5 h-1.5 rounded-full bg-[var(--success)] mr-1.5 shrink-0" aria-hidden="true" />
               <span className="truncate">Paid</span>
             </span>
             <div className="text-base sm:text-[20px] font-semibold text-text tabular-nums tracking-tight truncate">
@@ -535,7 +535,7 @@ export function CustomerDetails({ onNavigate: propOnNavigate }) {
           {/* Outstanding */}
           <div className="p-3 sm:p-4 space-y-1 min-w-0">
             <span className="text-xs sm:text-[13px] font-medium text-muted flex items-center truncate">
-              <span className="w-1.5 h-1.5 rounded-full bg-amber-400 mr-1.5 shrink-0" aria-hidden="true" />
+              <span className="w-1.5 h-1.5 rounded-full bg-[var(--warning)] mr-1.5 shrink-0" aria-hidden="true" />
               <span className="truncate">Outstanding</span>
             </span>
             <div className="text-base sm:text-[20px] font-semibold text-text tabular-nums tracking-tight truncate">

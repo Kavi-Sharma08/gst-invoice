@@ -30,6 +30,21 @@ export const invoiceCustomerSchema = z.object({
   email: z.string().trim().max(100, 'Email cannot exceed 100 characters').optional().default('')
 });
 
+export const invoiceShipToSchema = z.object({
+  name: z.string().trim().max(100, 'Ship-to name cannot exceed 100 characters').optional().default(''),
+  address: z.string().trim().max(300, 'Ship-to address cannot exceed 300 characters').optional().default(''),
+  gstin: z.string().trim().max(100, 'Ship-to GSTIN cannot exceed 100 characters').optional().default(''),
+  state: z.string().trim().max(100, 'Ship-to state cannot exceed 100 characters').optional().default('')
+});
+
+export const invoiceTransportSchema = z.object({
+  transport: z.string().trim().max(100, 'Transport cannot exceed 100 characters').optional().default(''),
+  vehicleNo: z.string().trim().max(100, 'Vehicle number cannot exceed 100 characters').optional().default(''),
+  station: z.string().trim().max(100, 'Station cannot exceed 100 characters').optional().default(''),
+  ewayBillNo: z.string().trim().max(100, 'E-Way bill number cannot exceed 100 characters').optional().default(''),
+  grrNo: z.string().trim().max(100, 'GR/RR number cannot exceed 100 characters').optional().default('')
+});
+
 export const invoiceCreateSchema = z.object({
   invoiceDate: z.string().trim().optional(),
   dueDate: z.string().trim().max(50).optional().default(''),
@@ -37,6 +52,9 @@ export const invoiceCreateSchema = z.object({
   customerId: z.union([z.string(), z.number()]).optional().nullable().or(z.literal('')),
   customer: invoiceCustomerSchema.optional().default({ name: 'Walk-in Customer' }),
   placeOfSupply: z.string().trim().max(100, 'Place of supply cannot exceed 100 characters').optional().default(''),
+  reverseCharge: z.enum(['Y', 'N']).optional().default('N'),
+  shipTo: invoiceShipToSchema.optional().default({}),
+  transport: invoiceTransportSchema.optional().default({}),
   items: z
     .array(invoiceItemSchema)
     .min(1, 'At least one line item is required')

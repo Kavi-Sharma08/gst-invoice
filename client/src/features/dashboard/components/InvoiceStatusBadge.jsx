@@ -6,20 +6,24 @@ import React from 'react';
 export function InvoiceStatusBadge({ status }) {
   const configs = {
     Paid: {
-      dot: 'bg-emerald-400',
-      badge: 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20',
+      dot: 'bg-[#067647]',
+      badge: 'bg-[#ECFDF3] text-[#067647] border-[#ABEFC6]',
     },
     Issued: {
-      dot: 'bg-indigo-400',
-      badge: 'bg-indigo-500/10 text-indigo-400 border-indigo-500/20',
+      dot: 'bg-[#3538CD]',
+      badge: 'bg-[#EEF4FF] text-[#3538CD] border-[#C7D7FE]',
     },
     Draft: {
-      dot: 'bg-muted',
-      badge: 'bg-border text-muted border-border',
+      dot: 'bg-[#98A2B3]',
+      badge: 'bg-[#F2F4F7] text-[#475467] border-[#E4E7EC]',
     },
     Cancelled: {
-      dot: 'bg-danger',
-      badge: 'bg-danger/10 text-danger border-danger/20',
+      dot: 'bg-[#B42318]',
+      badge: 'bg-[#FEF3F2] text-[#B42318] border-[#FECDCA]',
+    },
+    Archived: {
+      dot: 'bg-[#98A2B3]',
+      badge: 'bg-[#F2F4F7] text-[#475467] border-[#E4E7EC]',
     },
   };
 

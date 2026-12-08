@@ -884,7 +884,7 @@ export function Settings() {
           <div className="mx-auto max-w-screen-xl flex items-center justify-between gap-4">
             <div className="flex items-center gap-2">
               {justSaved ? (
-                <div className="flex items-center gap-1.5 text-xs font-semibold text-emerald-400">
+                <div className="flex items-center gap-1.5 text-xs font-semibold text-[var(--success)]">
                   <Check className="w-4 h-4" />
                   <span>Saved</span>
                 </div>

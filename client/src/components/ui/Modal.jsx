@@ -24,7 +24,7 @@ export function Modal({ isOpen, onClose, title, children, maxWidth = 'max-w-lg' 
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-xs animate-fade-in">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[var(--backdrop)] backdrop-blur-xs animate-fade-in">
       <div
         className="fixed inset-0 cursor-pointer"
         onClick={onClose}
@@ -33,7 +33,7 @@ export function Modal({ isOpen, onClose, title, children, maxWidth = 'max-w-lg' 
       <div
         role="dialog"
         aria-modal="true"
-        className={`relative z-10 w-full ${maxWidth} bg-[var(--surface)] text-[var(--foreground)] rounded-2xl shadow-2xl border border-[var(--border)] overflow-hidden flex flex-col max-h-[90vh]`}
+        className={`relative z-10 w-full ${maxWidth} bg-[var(--surface)] text-[var(--foreground)] rounded-2xl shadow-[var(--shadow-elevated)] border border-[var(--border)] overflow-hidden flex flex-col max-h-[90vh]`}
       >
         <div className="flex items-center justify-between px-6 py-4 border-b border-[var(--border)] bg-[var(--surface)]">
           <h2 className="text-base font-semibold text-[var(--foreground)] font-heading">{title}</h2>

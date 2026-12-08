@@ -227,6 +227,20 @@ export async function createDraftInvoice(userId, data) {
     currency: data.currency || 'INR',
     placeOfSupply: customerState,
     taxType,
+    reverseCharge: data.reverseCharge === 'Y' ? 'Y' : 'N',
+    shipTo: {
+      name: data.shipTo?.name || '',
+      address: data.shipTo?.address || '',
+      gstin: data.shipTo?.gstin || '',
+      state: data.shipTo?.state || ''
+    },
+    transport: {
+      transport: data.transport?.transport || '',
+      vehicleNo: data.transport?.vehicleNo || '',
+      station: data.transport?.station || '',
+      ewayBillNo: data.transport?.ewayBillNo || '',
+      grrNo: data.transport?.grrNo || ''
+    },
     customer: {
       id: data.customerId ? String(data.customerId) : data.customer?.id || '',
       name: data.customer?.name || 'Walk-in Customer',
@@ -423,10 +437,37 @@ export async function issueInvoice(userId, invoiceId) {
     );
   }
 
-  // Fetch business profile settings for numbering
+  // Fetch business profile settings for numbering and issue-time snapshot
   const business = await BusinessProfile.findOne({ userId });
   const prefix = business?.invoiceSettings?.invoicePrefix;
   const startingNumber = business?.invoiceSettings?.startingNumber || 1;
+
+  // Snapshot seller details, bank details, and default terms at issue time
+  const existingBusiness = existing.business?.toObject?.() || existing.business || {};
+  const businessSnapshot = business
+    ? {
+        businessName: business.businessName || existingBusiness.businessName || '',
+        gstin: business.gstin || existingBusiness.gstin || '',
+        pan: business.pan || existingBusiness.pan || '',
+        address: business.address || existingBusiness.address || '',
+        state: business.state || existingBusiness.state || '',
+        phone: business.phone || existingBusiness.phone || '',
+        email: business.email || existingBusiness.email || ''
+      }
+    : existingBusiness;
+
+  const existingBank = existing.bankDetails?.toObject?.() || existing.bankDetails || {};
+  const profileBank = business?.bankDetails?.toObject?.() || business?.bankDetails || {};
+  const bankSnapshot = {
+    accountName: existingBank.accountName || profileBank.accountName || '',
+    accountNumber: existingBank.accountNumber || profileBank.accountNumber || '',
+    bankName: existingBank.bankName || profileBank.bankName || '',
+    ifscCode: existingBank.ifscCode || profileBank.ifscCode || '',
+    branch: existingBank.branch || profileBank.branch || '',
+    upiId: existingBank.upiId || profileBank.upiId || ''
+  };
+
+  const termsSnapshot = existing.terms || business?.invoiceSettings?.defaultTerms || '';
 
   // Allocate atomic number
   const invoiceNumber = await allocateNextInvoiceNumber(userId, prefix, startingNumber);
@@ -439,6 +480,9 @@ export async function issueInvoice(userId, invoiceId) {
         invoiceNumber,
         status: 'Issued',
         invoiceDate: existing.invoiceDate || today,
+        business: businessSnapshot,
+        bankDetails: bankSnapshot,
+        terms: termsSnapshot,
         updatedAt: new Date()
       }
     },

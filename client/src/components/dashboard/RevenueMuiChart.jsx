@@ -104,7 +104,7 @@ export function RevenueMuiChart({
             strokeWidth: 2
           },
           '& .MuiChartsGrid-line': {
-            stroke: 'var(--border-subtle)',
+            stroke: '#EAECF0',
             strokeDasharray: '3 4'
           },
           '& .MuiChartsAxis-line': {
@@ -120,9 +120,26 @@ export function RevenueMuiChart({
             fontVariantNumeric: 'tabular-nums !important'
           },
           '& .MuiChartsAxisHighlight-root': {
-            stroke: 'var(--border)',
+            stroke: 'var(--ring-muted)',
             strokeDasharray: '4 4'
           }
+        }}
+        slotProps={{
+          tooltip: {
+            sx: {
+              '& .MuiChartsTooltip-paper': {
+                backgroundColor: 'var(--surface)',
+                color: 'var(--foreground)',
+                border: '1px solid var(--border)',
+                boxShadow: 'var(--shadow-elevated)',
+                borderRadius: '10px',
+              },
+              '& .MuiChartsTooltip-labelCell, & .MuiChartsTooltip-valueCell': {
+                color: 'var(--foreground)',
+                fontFamily: "'Inter', sans-serif",
+              },
+            },
+          },
         }}
       />
 

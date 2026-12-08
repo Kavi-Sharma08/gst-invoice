@@ -63,20 +63,24 @@ function formatDDMMYYYY(dateInput) {
 function StatusBadge({ status }) {
   const configs = {
     Paid: {
-      dot: 'bg-emerald-400',
-      badge: 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20',
+      dot: 'bg-[#067647]',
+      badge: 'bg-[#ECFDF3] text-[#067647] border-[#ABEFC6]',
     },
     Issued: {
-      dot: 'bg-indigo-400',
-      badge: 'bg-indigo-500/10 text-indigo-400 border-indigo-500/20',
+      dot: 'bg-[#3538CD]',
+      badge: 'bg-[#EEF4FF] text-[#3538CD] border-[#C7D7FE]',
     },
     Draft: {
-      dot: 'bg-muted',
-      badge: 'bg-border text-muted border-border',
+      dot: 'bg-[#98A2B3]',
+      badge: 'bg-[#F2F4F7] text-[#475467] border-[#E4E7EC]',
     },
     Cancelled: {
-      dot: 'bg-danger',
-      badge: 'bg-danger/10 text-danger border-danger/20',
+      dot: 'bg-[#B42318]',
+      badge: 'bg-[#FEF3F2] text-[#B42318] border-[#FECDCA]',
+    },
+    Archived: {
+      dot: 'bg-[#98A2B3]',
+      badge: 'bg-[#F2F4F7] text-[#475467] border-[#E4E7EC]',
     },
   };
 
@@ -397,7 +401,7 @@ export function Invoices({ onNavigate: propOnNavigate }) {
             </div>
             <div className="p-3 sm:p-4 space-y-1 min-w-0">
               <div className="flex items-center gap-1.5">
-                <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 shrink-0" aria-hidden="true" />
+                <span className="w-1.5 h-1.5 rounded-full bg-[var(--success)] shrink-0" aria-hidden="true" />
                 <span className="text-xs sm:text-[13px] font-medium text-muted truncate">Paid</span>
               </div>
               <div className="text-base sm:text-[20px] font-semibold text-text tabular-nums tracking-tight truncate">
@@ -406,7 +410,7 @@ export function Invoices({ onNavigate: propOnNavigate }) {
             </div>
             <div className="p-3 sm:p-4 space-y-1 min-w-0">
               <div className="flex items-center gap-1.5">
-                <span className="w-1.5 h-1.5 rounded-full bg-amber-400 shrink-0" aria-hidden="true" />
+                <span className="w-1.5 h-1.5 rounded-full bg-[var(--warning)] shrink-0" aria-hidden="true" />
                 <span className="text-xs sm:text-[13px] font-medium text-muted truncate">Outstanding</span>
               </div>
               <div className="text-base sm:text-[20px] font-semibold text-text tabular-nums tracking-tight truncate">

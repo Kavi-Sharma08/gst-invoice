@@ -69,7 +69,7 @@ export function CustomerViewDrawer({
     <>
       {/* Backdrop */}
       <div
-        className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs transition-opacity duration-300"
+        className="fixed inset-0 z-50 bg-[var(--backdrop)] backdrop-blur-xs transition-opacity duration-300"
         aria-hidden="true"
         onClick={onClose}
       />
