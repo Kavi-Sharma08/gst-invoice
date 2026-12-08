@@ -529,27 +529,27 @@ function LPStyles({ reduced }) {
     <style>{`
       /* ── Tokens ── */
       .lp-root {
-        --lp-bg: #09090B;
-        --lp-surface: #111113;
-        --lp-surface-recessed: #0C0C0E;
-        --lp-surface-hover: #1F1F23;
-        --lp-surface-active: #27272A;
-        --lp-line: #27272A;
-        --lp-line-subtle: #1F1F23;
-        --lp-ink: #FAFAFA;
-        --lp-mute: #A1A1AA;
+        --lp-bg: #F6F7F9;
+        --lp-surface: #FFFFFF;
+        --lp-surface-recessed: #F2F4F7;
+        --lp-surface-hover: #F2F4F7;
+        --lp-surface-active: #EAECF0;
+        --lp-line: #E4E7EC;
+        --lp-line-subtle: #EAECF0;
+        --lp-ink: #101828;
+        --lp-mute: #475467;
         --lp-accent: #4F46E5;
-        --lp-accent-text: #818CF8;
-        --lp-soft: #1E1B4B;
-        --lp-soft-text: #A5B4FC;
-        --lp-ok: #4ADE80;
-        --lp-warn: #FBBF24;
-        --lp-danger: #F87171;
+        --lp-accent-text: #4F46E5;
+        --lp-soft: #EEF2FF;
+        --lp-soft-text: #3538CD;
+        --lp-ok: #067647;
+        --lp-warn: #B54708;
+        --lp-danger: #B42318;
         --lp-brand: var(--lp-accent);
         --lp-brand2: var(--lp-accent-text);
-        --lp-grid: rgba(255, 255, 255, 0.04);
-        --lp-hdr: rgba(9, 9, 11, 0.88);
-        color-scheme: dark;
+        --lp-grid: rgba(16, 24, 40, 0.05);
+        --lp-hdr: rgba(255, 255, 255, 0.9);
+        color-scheme: light;
         font-family: var(--font-sans, 'Inter', system-ui, sans-serif);
         background: var(--lp-bg);
         color: var(--lp-ink);
@@ -813,7 +813,7 @@ function LPStyles({ reduced }) {
         border-radius: 20px;
         background: var(--lp-surface);
         border: 1px solid var(--lp-line);
-        box-shadow: 0 40px 90px -30px rgba(0,0,0,.7);
+        box-shadow: 0 24px 60px -20px rgba(16, 24, 40, 0.16);
         text-align: left;
         animation: ${reduced ? 'none' : 'lp-float 7s ease-in-out infinite'};
       }
@@ -1167,8 +1167,8 @@ function LPStyles({ reduced }) {
         text-align: center;
         color: var(--lp-ink);
         background:
-          radial-gradient(rgba(255,255,255,.05) 1.2px, transparent 1.2px) 0 0/22px 22px,
-          linear-gradient(120deg, #111113, #18181B, #111113) 0 0/300% 100%;
+          radial-gradient(rgba(16,24,40,.05) 1.2px, transparent 1.2px) 0 0/22px 22px,
+          linear-gradient(120deg, #FFFFFF, #EEF2FF, #FFFFFF) 0 0/300% 100%;
         border: 1px solid var(--lp-line);
         animation: ${reduced ? 'none' : 'lp-drift 16s ease-in-out infinite alternate'};
         overflow: hidden;

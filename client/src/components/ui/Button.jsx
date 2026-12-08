@@ -16,11 +16,11 @@ export function Button({
   const base = 'inline-flex items-center justify-center font-medium rounded-full transition-all duration-150 focus:outline-none focus:ring-2 focus:ring-[var(--accent)] focus:ring-offset-2 focus:ring-offset-[var(--background)] disabled:opacity-50 disabled:pointer-events-none cursor-pointer active:scale-[0.98] select-none';
 
   const variants = {
-    primary: 'bg-[var(--accent)] text-white hover:opacity-90 active:scale-[0.98] border border-transparent shadow-xs',
-    secondary: 'bg-[var(--foreground)] text-[#18181B] hover:opacity-90 border border-transparent font-medium',
+    primary: 'bg-[var(--accent)] text-white hover:bg-[var(--accent-hover)] active:scale-[0.98] border border-transparent shadow-xs',
+    secondary: 'bg-[var(--surface)] text-[var(--foreground)] hover:bg-[var(--surface-hover)] border border-[var(--border)] font-medium',
     outline: 'bg-transparent text-[var(--foreground)] hover:bg-[var(--surface-hover)] border border-[var(--border)] shadow-2xs',
     ghost: 'bg-transparent text-[var(--muted)] hover:text-[var(--foreground)] hover:bg-[var(--surface-hover)]',
-    danger: 'bg-rose-500/15 text-[var(--danger)] hover:bg-rose-500/25 border border-rose-500/30'
+    danger: 'bg-[var(--danger-btn)] text-white hover:opacity-90 border border-transparent'
   };
 
   const sizes = {

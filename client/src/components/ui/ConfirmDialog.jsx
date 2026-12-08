@@ -93,7 +93,7 @@ export function ConfirmDialog({
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
       {/* Backdrop */}
       <div
-        className="fixed inset-0 bg-black/50 transition-opacity"
+        className="fixed inset-0 bg-[var(--backdrop)] transition-opacity"
         aria-hidden="true"
         onClick={() => {
           if (!loading) onCancel();
@@ -107,7 +107,7 @@ export function ConfirmDialog({
         aria-modal="true"
         aria-labelledby={titleId}
         aria-describedby={description ? descId : undefined}
-        className="relative z-10 w-full max-w-sm rounded-xl border border-border bg-surface p-5 shadow-2xl space-y-4"
+        className="relative z-10 w-full max-w-sm rounded-xl border border-border bg-surface p-5 shadow-[var(--shadow-elevated)] space-y-4"
       >
         <div className="space-y-1.5">
           <h3 id={titleId} className="text-base font-semibold text-text">

@@ -34,6 +34,63 @@ describe('Validation Schemas & Security Protection', () => {
       };
       expect(invoiceCreateSchema.safeParse(invalidNegativeRate).success).toBe(false);
     });
+
+    it('applies defaults for reverseCharge, shipTo, transport, and item unit, and strips unknown fields', () => {
+      const payload = {
+        invoiceDate: '2026-10-27',
+        unknownField: 'should-be-stripped',
+        items: [{ description: 'Front brake cable', quantity: 10, rate: 40, gstRate: 18 }]
+      };
+      const parsed = invoiceCreateSchema.parse(payload);
+      expect(parsed.reverseCharge).toBe('N');
+      expect(parsed.shipTo).toEqual({});
+      expect(parsed.transport).toEqual({});
+      expect(parsed.items[0].unit).toBe('Nos');
+      expect(parsed).not.toHaveProperty('unknownField');
+    });
+
+    it('validates shipTo, transport, reverseCharge enum, and max lengths (100 short, 300 address)', () => {
+      const valid = {
+        invoiceDate: '2026-10-27',
+        reverseCharge: 'Y',
+        shipTo: {
+          name: 'VR AUTOTECH INDIA',
+          address: 'SHOP NO-2, NEW DELHI, 110041',
+          gstin: '07DKNPR0507R1ZG',
+          state: 'Delhi'
+        },
+        transport: {
+          transport: 'SELF',
+          vehicleNo: 'DL01AB1234',
+          station: 'DELHI',
+          ewayBillNo: '123456789012',
+          grrNo: 'GR-99'
+        },
+        items: [{ description: 'Brake cable', quantity: 5, unit: 'Pcs', rate: 40, gstRate: 18 }]
+      };
+      expect(invoiceCreateSchema.safeParse(valid).success).toBe(true);
+
+      // Invalid reverseCharge
+      expect(
+        invoiceCreateSchema.safeParse({ ...valid, reverseCharge: 'INVALID' }).success
+      ).toBe(false);
+
+      // Short field > 100 chars
+      expect(
+        invoiceCreateSchema.safeParse({
+          ...valid,
+          transport: { ...valid.transport, transport: 'a'.repeat(101) }
+        }).success
+      ).toBe(false);
+
+      // Address > 300 chars
+      expect(
+        invoiceCreateSchema.safeParse({
+          ...valid,
+          shipTo: { ...valid.shipTo, address: 'a'.repeat(301) }
+        }).success
+      ).toBe(false);
+    });
   });
 
   describe('authoritative calculation tamper protection', () => {

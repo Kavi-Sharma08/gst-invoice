@@ -1,39 +1,4 @@
-/* BillGST Dashboard Design Tokens & Scoped Layout */
-:root {
-  --background:        #09090B;
-  --surface:           #111113;
-  --surface-recessed:  #0C0C0E;
-  --surface-hover:     #1F1F23;
-  --surface-active:    #27272A;
-  --border:            #27272A;
-  --border-subtle:     #1F1F23;
-  --foreground:        #FAFAFA;
-  --muted:             #A1A1AA;
-  --ring-muted:        #3F3F46;
-  --accent:            #4F46E5;
-  --accent-text:       #818CF8;
-  --accent-soft-bg:    #1E1B4B;
-  --accent-soft-text:  #A5B4FC;
-  --success:           #4ADE80;
-  --warning:           #FBBF24;
-  --danger:            #F87171;
-
-  /* Aliases for backwards compatibility */
-  --bg: var(--background);
-  --ink: var(--foreground);
-  --mute: var(--muted);
-  --line: var(--border);
-  --brand: var(--accent);
-  --brand2: var(--accent-text);
-  --soft: var(--accent-soft-bg);
-  --ok: var(--success);
-  --warn: var(--warning);
-  --warnt: var(--warning);
-  --badt: var(--danger);
-  --hdr: rgba(9, 9, 11, 0.88);
-
-  color-scheme: dark;
-}
+/* BillGST Dashboard Design Tokens & Scoped Layout (inherits light tokens from index.css) */
 
 .num {
   font-variant-numeric: tabular-nums;
@@ -76,7 +41,7 @@
 .side:hover,
 .side:focus-within {
   width: 260px;
-  box-shadow: 0 20px 50px -20px rgba(0, 0, 0, 0.7);
+  box-shadow: var(--shadow-elevated);
 }
 
 .logo {
@@ -240,9 +205,10 @@
 }
 
 .seg button.on {
-  background: var(--surface-active);
+  background: var(--surface);
   color: var(--foreground);
   font-weight: 600;
+  box-shadow: var(--shadow-card);
 }
 
 /* Ripple Button */
@@ -276,13 +242,14 @@
 }
 
 .btn.pri:hover {
-  opacity: 0.92;
+  background: var(--accent-hover);
+  opacity: 1;
 }
 
 .btn.neu {
-  background: var(--foreground);
-  color: #18181B;
-  border-color: transparent;
+  background: var(--surface);
+  color: var(--foreground);
+  border-color: var(--border);
 }
 
 .btn.sm {
@@ -320,6 +287,7 @@
   border: 1px solid var(--border);
   border-radius: 22px;
   padding: 22px;
+  box-shadow: var(--shadow-card);
 }
 
 .card h3 {
@@ -626,20 +594,20 @@ th:nth-child(4) {
 }
 
 .c-Paid {
-  background: rgba(74, 222, 128, 0.15);
+  background: var(--success-bg);
   color: var(--success);
 }
 
 .c-Due,
 .c-Pending,
 .c-Issued {
-  background: rgba(251, 191, 36, 0.15);
+  background: var(--warning-bg);
   color: var(--warning);
 }
 
 .c-Overdue,
 .c-Cancelled {
-  background: rgba(248, 113, 113, 0.15);
+  background: var(--danger-bg);
   color: var(--danger);
 }
 
@@ -722,7 +690,7 @@ th:nth-child(4) {
   font-size: 12.5px;
   font-weight: 500;
   color: var(--muted);
-  box-shadow: 0 8px 30px -10px rgba(0, 0, 0, 0.6);
+  box-shadow: var(--shadow-elevated);
 }
 
 .demo button {

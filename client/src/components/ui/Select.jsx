@@ -42,12 +42,12 @@ export function Select({
           } ${disabled ? 'opacity-50 text-[var(--muted)] cursor-not-allowed' : 'cursor-pointer'}`}
           {...props}
         >
-          {placeholder && <option value="" className="bg-[#111113] text-[#A1A1AA]">{placeholder}</option>}
+          {placeholder && <option value="" className="bg-[var(--surface)] text-[var(--muted)]">{placeholder}</option>}
           {options.map((opt) => {
             const optVal = typeof opt === 'object' ? opt.value : opt;
             const optLabel = typeof opt === 'object' ? opt.label : opt;
             return (
-              <option key={optVal} value={optVal} className="bg-[#111113] text-[#FAFAFA]">
+              <option key={optVal} value={optVal} className="bg-[var(--surface)] text-[var(--foreground)]">
                 {optLabel}
               </option>
             );

@@ -6,23 +6,23 @@ import React from 'react';
 export function Badge({ children, variant = 'default', size = 'sm', className = '', withDot = false }) {
   const variants = {
     default: 'bg-[var(--surface-hover)] text-[var(--foreground)] border-[var(--border)]',
-    success: 'bg-emerald-500/15 text-[var(--success)] border-emerald-500/30',
-    warning: 'bg-amber-500/15 text-[var(--warning)] border-amber-500/30',
-    info: 'bg-sky-500/15 text-sky-400 border-sky-500/30',
-    accent: 'bg-[var(--accent-soft-bg)] text-[var(--accent-soft-text)] border-[var(--accent)]/30',
-    purple: 'bg-[var(--accent-soft-bg)] text-[var(--accent-soft-text)] border-[var(--accent)]/30',
-    neutral: 'bg-[var(--surface-hover)] text-[var(--muted)] border-[var(--border)]',
-    danger: 'bg-rose-500/15 text-[var(--danger)] border-rose-500/30'
+    success: 'bg-[var(--success-bg)] text-[var(--success)] border-[#ABEFC6]',
+    warning: 'bg-[var(--warning-bg)] text-[var(--warning)] border-[#FEDF89]',
+    info: 'bg-[var(--info-bg)] text-[var(--info)] border-[#C7D7FE]',
+    accent: 'bg-[var(--accent-soft-bg)] text-[var(--accent-soft-text)] border-[#C7D7FE]',
+    purple: 'bg-[var(--accent-soft-bg)] text-[var(--accent-soft-text)] border-[#C7D7FE]',
+    neutral: 'bg-[#F2F4F7] text-[#475467] border-[#E4E7EC]',
+    danger: 'bg-[var(--danger-bg)] text-[var(--danger)] border-[#FECDCA]'
   };
 
   const dots = {
     default: 'bg-[var(--muted)]',
-    success: 'bg-[var(--success)] animate-pulse',
+    success: 'bg-[var(--success)]',
     warning: 'bg-[var(--warning)]',
-    info: 'bg-sky-400',
+    info: 'bg-[var(--info)]',
     accent: 'bg-[var(--accent)]',
     purple: 'bg-[var(--accent)]',
-    neutral: 'bg-[var(--muted)]',
+    neutral: 'bg-[#98A2B3]',
     danger: 'bg-[var(--danger)]'
   };
 

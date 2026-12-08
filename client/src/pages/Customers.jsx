@@ -537,7 +537,7 @@ export function Customers({ onNavigate: propOnNavigate }) {
                           <div className="flex items-center gap-2">
                             <span className="text-sm font-medium text-text truncate">{c.name}</span>
                             {c.isArchived && (
-                              <span className="px-1.5 py-0.5 rounded text-[10px] font-medium bg-amber-500/10 text-amber-500 border border-amber-500/20 shrink-0">
+                              <span className="px-1.5 py-0.5 rounded text-[10px] font-medium bg-[var(--warning-bg)] text-[var(--warning)] border border-[#FEDF89] shrink-0">
                                 Archived
                               </span>
                             )}
@@ -624,7 +624,7 @@ export function Customers({ onNavigate: propOnNavigate }) {
                           <div className="flex items-center gap-2">
                             <span className="text-sm font-medium text-text truncate">{c.name}</span>
                             {c.isArchived && (
-                              <span className="px-1.5 py-0.5 rounded text-[10px] font-medium bg-amber-500/10 text-amber-500 border border-amber-500/20 shrink-0">
+                              <span className="px-1.5 py-0.5 rounded text-[10px] font-medium bg-[var(--warning-bg)] text-[var(--warning)] border border-[#FEDF89] shrink-0">
                                 Archived
                               </span>
                             )}

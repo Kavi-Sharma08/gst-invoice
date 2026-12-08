@@ -4,19 +4,19 @@ import { AlertCircle, CheckCircle2, Info, AlertTriangle } from 'lucide-react';
 export function Alert({ variant = 'info', title, children, className = '' }) {
   const configs = {
     info: {
-      bg: 'bg-sky-500/10 border-sky-500/30 text-sky-200',
-      icon: <Info className="w-4 h-4 text-sky-400 shrink-0 mt-0.5" />
+      bg: 'bg-[var(--info-bg)] border-[#C7D7FE] text-[var(--info)]',
+      icon: <Info className="w-4 h-4 text-[var(--info)] shrink-0 mt-0.5" />
     },
     success: {
-      bg: 'bg-emerald-500/10 border-emerald-500/30 text-[var(--success)]',
+      bg: 'bg-[var(--success-bg)] border-[#ABEFC6] text-[var(--success)]',
       icon: <CheckCircle2 className="w-4 h-4 text-[var(--success)] shrink-0 mt-0.5" />
     },
     warning: {
-      bg: 'bg-amber-500/10 border-amber-500/30 text-[var(--warning)]',
+      bg: 'bg-[var(--warning-bg)] border-[#FEDF89] text-[var(--warning)]',
       icon: <AlertTriangle className="w-4 h-4 text-[var(--warning)] shrink-0 mt-0.5" />
     },
     error: {
-      bg: 'bg-rose-500/10 border-rose-500/30 text-[var(--danger)]',
+      bg: 'bg-[var(--danger-bg)] border-[#FECDCA] text-[var(--danger)]',
       icon: <AlertCircle className="w-4 h-4 text-[var(--danger)] shrink-0 mt-0.5" />
     }
   };

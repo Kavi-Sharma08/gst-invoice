@@ -2,12 +2,15 @@ import { describe, it, expect, beforeAll, afterAll, beforeEach, afterEach } from
 import mongoose from 'mongoose';
 import {
   escapeRegex,
+  createDraftInvoice,
+  getInvoiceById,
   issueInvoice,
   updateDraftInvoice,
   deleteDraftInvoice,
   cancelInvoice,
   markInvoicePaid,
-  markInvoiceUnpaid
+  markInvoiceUnpaid,
+  duplicateInvoice
 } from '../../src/modules/invoices/invoices.service.js';
 import {
   allocateNextInvoiceNumber,
@@ -309,6 +312,138 @@ describe('Invoices Module Server Rules & Business Logic', () => {
 
       // Clean up
       await Invoice.deleteOne({ _id: draft._id });
+    });
+  });
+
+  describe('Part 2 additive fields, defaults, snapshots, and duplication', () => {
+    it('allows editing shipTo, transport, reverseCharge, and item unit on Draft, and blocks on Issued (409)', async () => {
+      const userId = 'test_user_unit';
+      const draft = await createDraftInvoice(userId, {
+        customer: { name: 'VR AUTOTECH INDIA', state: 'Delhi' },
+        placeOfSupply: 'Delhi',
+        items: [{ description: 'Front brake cable', quantity: 10, rate: 40, gstRate: 18 }]
+      });
+
+      expect(draft.reverseCharge).toBe('N');
+      expect(draft.items[0].unit).toBe('Nos');
+
+      const updated = await updateDraftInvoice(userId, draft.id, {
+        reverseCharge: 'Y',
+        shipTo: {
+          name: 'VR Branch',
+          address: 'Plot 5, Okhla',
+          gstin: '07DKNPR0507R1ZG',
+          state: 'Delhi'
+        },
+        transport: {
+          transport: 'SELF',
+          vehicleNo: 'DL01AB1234',
+          station: 'DELHI',
+          ewayBillNo: 'EWB-1',
+          grrNo: 'GR-1'
+        },
+        items: [{ description: 'Front brake cable', quantity: 10, unit: 'Pcs', rate: 40, gstRate: 18 }]
+      });
+
+      expect(updated.reverseCharge).toBe('Y');
+      expect(updated.shipTo.name).toBe('VR Branch');
+      expect(updated.transport.station).toBe('DELHI');
+      expect(updated.items[0].unit).toBe('Pcs');
+
+      const issued = await issueInvoice(userId, draft.id);
+      await expect(
+        updateDraftInvoice(userId, issued.id, { reverseCharge: 'N' })
+      ).rejects.toMatchObject({ statusCode: 409, code: 'INVOICE_NOT_DRAFT' });
+    });
+
+    it('snapshots seller, bank details, and default terms at issue time so Settings changes do not mutate issued invoices', async () => {
+      const userId = 'test_user_unit';
+      await BusinessProfile.create({
+        userId,
+        businessName: 'RANJIT AUTO CABLES',
+        gstin: '07BCFPS3462J1ZA',
+        address: 'F-3/475, New Delhi-110086',
+        state: 'Delhi',
+        phone: '9212394717',
+        bankDetails: {
+          bankName: 'IndusInd Bank',
+          accountNumber: '201001283052',
+          ifscCode: 'INDB0000145',
+          branch: 'Sultanpuri',
+          upiId: 'ranjit@indus'
+        },
+        invoiceSettings: {
+          invoicePrefix: 'INV/',
+          startingNumber: 1,
+          defaultTerms: '1. Goods once sold will not be taken back'
+        }
+      });
+
+      const draft = await createDraftInvoice(userId, {
+        customer: { name: 'VR AUTOTECH INDIA', state: 'Delhi' },
+        placeOfSupply: 'Delhi',
+        items: [{ description: 'Cable', quantity: 1, unit: 'Pcs', rate: 100, gstRate: 18 }]
+      });
+
+      // Change settings BEFORE issuing to verify issue-time snapshot picks up latest settings
+      await BusinessProfile.findOneAndUpdate(
+        { userId },
+        { $set: { phone: '9999999999', 'bankDetails.bankName': 'HDFC Bank' } }
+      );
+
+      const issued = await issueInvoice(userId, draft.id);
+      expect(issued.business.phone).toBe('9999999999');
+      expect(issued.bankDetails.bankName).toBe('IndusInd Bank'); // draft had IndusInd from creation
+
+      // Change settings AFTER issuing and verify issued invoice remains unchanged
+      await BusinessProfile.findOneAndUpdate(
+        { userId },
+        { $set: { businessName: 'CHANGED NAME', phone: '1111111111' } }
+      );
+
+      const fetched = await getInvoiceById(userId, issued.id);
+      expect(fetched.business.businessName).toBe('RANJIT AUTO CABLES');
+      expect(fetched.business.phone).toBe('9999999999');
+      expect(fetched.terms).toBe('1. Goods once sold will not be taken back');
+    });
+
+    it('handles legacy invoices missing shipTo, transport, reverseCharge, and item.unit', async () => {
+      const userId = 'test_user_unit';
+      const rawInsert = await Invoice.collection.insertOne({
+        userId,
+        invoiceNumber: 'OLD/001',
+        status: 'Issued',
+        customer: { name: 'Legacy Buyer' },
+        placeOfSupply: 'Delhi',
+        items: [{ description: 'Legacy Item', quantity: 2, rate: 100, gstRate: 18 }],
+        netTotal: 236
+      });
+
+      const fetched = await getInvoiceById(userId, rawInsert.insertedId.toString());
+      expect(fetched.reverseCharge).toBe('N');
+      expect(fetched.shipTo).toBeDefined();
+      expect(fetched.transport).toBeDefined();
+      expect(fetched.items[0].unit).toBe('Nos');
+    });
+
+    it('duplicateInvoice copies shipTo, transport, reverseCharge, and item units into a new Draft', async () => {
+      const userId = 'test_user_unit';
+      const draft = await createDraftInvoice(userId, {
+        customer: { name: 'VR AUTOTECH INDIA', state: 'Delhi' },
+        placeOfSupply: 'Delhi',
+        reverseCharge: 'Y',
+        shipTo: { name: 'Depot 2', address: 'Noida', gstin: '', state: 'Uttar Pradesh' },
+        transport: { transport: 'SELF', vehicleNo: 'DL01', station: 'DELHI', ewayBillNo: 'E1', grrNo: 'G1' },
+        items: [{ description: 'Cable', quantity: 2, unit: 'Box', rate: 100, gstRate: 18 }]
+      });
+
+      const dup = await duplicateInvoice(userId, draft.id);
+      expect(dup.status).toBe('Draft');
+      expect(dup.invoiceNumber).toBe('');
+      expect(dup.reverseCharge).toBe('Y');
+      expect(dup.shipTo.name).toBe('Depot 2');
+      expect(dup.transport.transport).toBe('SELF');
+      expect(dup.items[0].unit).toBe('Box');
     });
   });
 });

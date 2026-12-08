@@ -46,6 +46,7 @@ import { normalizeCustomerType, getCustomerTypeLabel } from '../utils/customer';
 import { useDebounce }                               from '../utils/useDebounce';
 import { useUnsavedChanges, useNavigationBlocker }  from '../utils/useUnsavedChanges';
 import { ConfirmDialog }                            from '../components/ui/ConfirmDialog';
+import { InvoiceDocument }                          from '../components/invoice/document/InvoiceDocument';
 import {
   Field, Input, Select, Button, SectionHeading, Divider, Textarea
 } from '../components/invoice/InvoiceEditorUI';
@@ -68,10 +69,28 @@ function extractInvoiceValues(inv) {
       email: inv.customerData?.email || '',
     },
     placeOfSupply: inv.placeOfSupply || '',
+    reverseCharge: inv.reverseCharge === 'Y' ? 'Y' : 'N',
+    shipSameAsBilling: inv.shipSameAsBilling ?? !(
+      inv.shipTo?.name || inv.shipTo?.address || inv.shipTo?.gstin || inv.shipTo?.state
+    ),
+    shipTo: {
+      name: inv.shipTo?.name || '',
+      address: inv.shipTo?.address || '',
+      gstin: inv.shipTo?.gstin || '',
+      state: inv.shipTo?.state || '',
+    },
+    transport: {
+      transport: inv.transport?.transport || '',
+      vehicleNo: inv.transport?.vehicleNo || '',
+      station: inv.transport?.station || '',
+      ewayBillNo: inv.transport?.ewayBillNo || '',
+      grrNo: inv.transport?.grrNo || '',
+    },
     items: (inv.items || []).map(it => ({
       description: it.description || '',
       hsnSac: it.hsnSac || '',
       quantity: String(it.quantity ?? ''),
+      unit: it.unit || 'Nos',
       rate: String(it.rate ?? ''),
       gstRate: Number(it.gstRate || 0),
     })),
@@ -122,8 +141,13 @@ const EMPTY_ITEM = () => ({
   gstRate:     18,
 });
 
-// Exact grid template for items: Description flexible, Qty >= 80px, fills entire width
-const ITEMS_GRID_CLASS = 'grid-cols-[minmax(0,1fr)_110px_80px_110px_90px_110px_40px] gap-3';
+const ITEM_UNITS = [
+  'Pcs', 'Nos', 'Kg', 'Gm', 'Ltr', 'Mtr', 'Box', 'Set',
+  'Pair', 'Dozen', 'Sq.ft', 'Hrs', 'Day', 'Month', 'Service', 'Other',
+];
+
+// Exact grid template for items: Description flexible, Unit & Qty fit cleanly, fills entire width
+const ITEMS_GRID_CLASS = 'grid-cols-[minmax(0,1fr)_96px_72px_88px_98px_82px_104px_36px] gap-2.5';
 
 // ── CustomerCombobox ──────────────────────────────────────────────────────────
 // Calls customersApi.search with a 300ms debounce. An empty query shows recent customers.
@@ -264,6 +288,7 @@ function ItemsHeader() {
       <div>Description</div>
       <div>HSN/SAC</div>
       <div className="text-right">Qty</div>
+      <div>Unit</div>
       <div className="text-right">Rate</div>
       <div>GST</div>
       <div className="text-right">Amount</div>
@@ -344,6 +369,19 @@ function ItemRow({ item, idx, totalRows, errors, onChange, onRemove }) {
           />
         </div>
 
+        {/* Unit */}
+        <div>
+          <Select
+            value={item.unit || 'Nos'}
+            className="px-2"
+            onChange={e => onChange(idx, 'unit', e.target.value)}
+          >
+            {ITEM_UNITS.map(u => (
+              <option key={u} value={u}>{u}</option>
+            ))}
+          </Select>
+        </div>
+
         {/* Rate: inputMode="decimal" */}
         <div>
           <Input
@@ -412,14 +450,26 @@ function ItemRow({ item, idx, totalRows, errors, onChange, onRemove }) {
           />
         </Field>
 
-        <Field label="HSN/SAC" optional>
-          <Input
-            type="text"
-            placeholder="—"
-            value={item.hsnSac}
-            onChange={e => onChange(idx, 'hsnSac', e.target.value)}
-          />
-        </Field>
+        <div className="grid grid-cols-2 gap-2">
+          <Field label="HSN/SAC" optional>
+            <Input
+              type="text"
+              placeholder="—"
+              value={item.hsnSac}
+              onChange={e => onChange(idx, 'hsnSac', e.target.value)}
+            />
+          </Field>
+          <Field label="Unit">
+            <Select
+              value={item.unit || 'Nos'}
+              onChange={e => onChange(idx, 'unit', e.target.value)}
+            >
+              {ITEM_UNITS.map(u => (
+                <option key={u} value={u}>{u}</option>
+              ))}
+            </Select>
+          </Field>
+        </div>
 
         <div className="grid grid-cols-3 gap-2">
           <Field label="Qty" error={qtyError}>
@@ -555,103 +605,7 @@ function TotalsPanel({ calc, isInterState, isInvoiceEmpty, onPrint, onDownloadPd
   );
 }
 
-// ── Preview Sheet Modal ───────────────────────────────────────────────────────
-function PreviewSheet({ payload, calc, onClose }) {
-  const { business, customer, invoiceNumber, invoiceDate, dueDate, status, taxType, placeOfSupply, items } = payload;
-  const isInterState = taxType === 'INTER';
-
-  return (
-    <div className="bg-surface text-text rounded-xl border border-border p-6 sm:p-8 text-xs space-y-6">
-      <div className="flex items-start justify-between pb-4 border-b border-border">
-        <div>
-          <div className="flex items-center gap-2">
-            <span className="w-7 h-7 rounded-lg bg-border text-text flex items-center justify-center text-xs font-semibold">₹</span>
-            <h2 className="text-sm font-semibold text-text uppercase tracking-wider">Tax Invoice</h2>
-          </div>
-          <p className="text-xs text-faint mt-1">Original for Recipient · Rule 46 CGST Rules</p>
-        </div>
-        <div className="text-right flex flex-col items-end gap-1">
-          {onClose && (
-            <button
-              type="button"
-              onClick={onClose}
-              className="text-muted hover:text-text p-1 cursor-pointer"
-              aria-label="Close preview"
-            >
-              <X className="w-4 h-4" />
-            </button>
-          )}
-          <span className="inline-flex px-2 py-0.5 rounded-full text-xs font-medium uppercase bg-border text-muted">
-            {status || 'Draft'}
-          </span>
-          <div className="text-sm font-semibold text-text tabular-nums">{invoiceNumber || 'INV-DRAFT'}</div>
-        </div>
-      </div>
-
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-        <div className="p-3 rounded-lg bg-bg border border-border space-y-1">
-          <span className="text-xs font-medium text-faint uppercase tracking-wider block">From</span>
-          <div className="font-semibold text-text">{business?.businessName || 'Your Business'}</div>
-          {business?.gstin && <div className="text-muted">GSTIN: {business.gstin}</div>}
-          {business?.address && <div className="text-muted whitespace-pre-line">{business.address}</div>}
-        </div>
-        <div className="p-3 rounded-lg bg-bg border border-border space-y-1">
-          <span className="text-xs font-medium text-faint uppercase tracking-wider block">Bill To</span>
-          <div className="font-semibold text-text">{customer?.name || '—'}</div>
-          {customer?.gstin && <div className="text-muted">GSTIN: {customer.gstin}</div>}
-          {customer?.address && <div className="text-muted whitespace-pre-line">{customer.address}</div>}
-          {placeOfSupply && <div className="text-muted">{placeOfSupply}</div>}
-        </div>
-      </div>
-
-      <div className="grid grid-cols-3 gap-4 text-xs">
-        <div><span className="text-faint block">Invoice No.</span><span className="font-medium text-text">{invoiceNumber}</span></div>
-        <div><span className="text-faint block">Date</span><span className="font-medium text-text">{formatDate(invoiceDate)}</span></div>
-        <div><span className="text-faint block">Due</span><span className="font-medium text-text">{dueDate ? formatDate(dueDate) : 'Immediate'}</span></div>
-      </div>
-
-      <table className="w-full border-collapse">
-        <thead>
-          <tr className="border-b border-border text-faint text-xs uppercase tracking-wide">
-            {['#', 'Description', 'HSN', 'Qty', 'Rate', 'GST', 'Amount'].map(h => (
-              <th key={h} className={`py-2 px-1 font-medium ${['Qty', 'Rate', 'GST', 'Amount'].includes(h) ? 'text-right' : 'text-left'}`}>{h}</th>
-            ))}
-          </tr>
-        </thead>
-        <tbody className="divide-y divide-border">
-          {(calc.items || items).map((it, i) => (
-            <tr key={i}>
-              <td className="py-2 px-1 text-faint">{i + 1}</td>
-              <td className="py-2 px-1 text-text">{it.description}</td>
-              <td className="py-2 px-1 text-muted">{it.hsnSac || '—'}</td>
-              <td className="py-2 px-1 text-right tabular-nums">{it.quantity}</td>
-              <td className="py-2 px-1 text-right tabular-nums">{formatCurrency(it.rate)}</td>
-              <td className="py-2 px-1 text-right tabular-nums">{it.gstRate}%</td>
-              <td className="py-2 px-1 text-right tabular-nums font-medium">{formatCurrency((parseFloat(it.quantity) || 0) * (parseFloat(it.rate) || 0))}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-
-      <div className="flex justify-end pt-2">
-        <div className="w-56 space-y-1.5 text-xs">
-          <div className="flex justify-between"><span className="text-muted">Subtotal</span><span className="tabular-nums text-right font-medium">{formatCurrency(calc.taxableAmount ?? 0)}</span></div>
-          {isInterState
-            ? <div className="flex justify-between"><span className="text-muted">IGST</span><span className="tabular-nums text-right">{formatCurrency(calc.igst ?? 0)}</span></div>
-            : <>
-                <div className="flex justify-between"><span className="text-muted">CGST</span><span className="tabular-nums text-right">{formatCurrency(calc.cgst ?? 0)}</span></div>
-                <div className="flex justify-between"><span className="text-muted">SGST</span><span className="tabular-nums text-right">{formatCurrency(calc.sgst ?? 0)}</span></div>
-              </>
-          }
-          <div className="border-t border-border pt-1.5 flex justify-between font-semibold text-text text-sm">
-            <span>Grand Total</span><span className="tabular-nums text-right text-accent">{formatCurrency(calc.grandTotal ?? 0)}</span>
-          </div>
-          <p className="text-xs text-faint italic">{numberToWords(calc.grandTotal ?? 0)}</p>
-        </div>
-      </div>
-    </div>
-  );
-}
+// (Preview uses shared InvoiceDocument component directly)
 
 // ═══════════════════════════════════════════════════════════════════════════════
 // Main CreateInvoice Component
@@ -699,6 +653,11 @@ export function CreateInvoice({ invoiceId: propInvoiceId, onNavigate: propOnNavi
   const [selectedCustomerId, setSelectedCustomerId]= useState('');
   const [customerData,       setCustomerData]      = useState({ name: '', gstin: '', address: '', state: '', phone: '', email: '' });
   const [placeOfSupply,      setPlaceOfSupply]     = useState('');
+  const [showShippingTransport, setShowShippingTransport] = useState(false);
+  const [shipSameAsBilling,  setShipSameAsBilling] = useState(true);
+  const [shipTo,             setShipTo]            = useState({ name: '', address: '', gstin: '', state: '' });
+  const [transport,          setTransport]         = useState({ transport: '', vehicleNo: '', station: '', ewayBillNo: '', grrNo: '' });
+  const [reverseCharge,      setReverseCharge]     = useState('N');
   const [items,              setItems]             = useState([EMPTY_ITEM()]);
   const [notes,              setNotes]             = useState('');
   const [terms,              setTerms]             = useState('');
@@ -711,9 +670,11 @@ export function CreateInvoice({ invoiceId: propInvoiceId, onNavigate: propOnNavi
   const invoiceFormValues = useMemo(() => extractInvoiceValues({
     invoiceNumber, invoiceDate, dueDate,
     selectedCustomerId, customerData, placeOfSupply,
+    reverseCharge, shipSameAsBilling, shipTo, transport,
     items, notes, terms, bankDetails,
   }), [invoiceNumber, invoiceDate, dueDate, selectedCustomerId, customerData,
-       placeOfSupply, items, notes, terms, bankDetails]);
+       placeOfSupply, reverseCharge, shipSameAsBilling, shipTo, transport,
+       items, notes, terms, bankDetails]);
 
   // baseline is set to null initially; resetBaseline() is called after load
   const baselineRef = useRef(null);
@@ -786,6 +747,28 @@ export function CreateInvoice({ invoiceId: propInvoiceId, onNavigate: propOnNavi
           setSelectedCustomerId(inv.customerId ? String(inv.customerId) : '');
           setCustomerData(inv.customer || {});
           setPlaceOfSupply(inv.placeOfSupply || inv.customer?.state || '');
+          const hasShipTo = Boolean(
+            inv.shipTo?.name || inv.shipTo?.address || inv.shipTo?.gstin || inv.shipTo?.state
+          );
+          const loadedShipSame = !hasShipTo;
+          const loadedShipTo = {
+            name: inv.shipTo?.name || '',
+            address: inv.shipTo?.address || '',
+            gstin: inv.shipTo?.gstin || '',
+            state: inv.shipTo?.state || '',
+          };
+          const loadedTransport = {
+            transport: inv.transport?.transport || '',
+            vehicleNo: inv.transport?.vehicleNo || '',
+            station: inv.transport?.station || '',
+            ewayBillNo: inv.transport?.ewayBillNo || '',
+            grrNo: inv.transport?.grrNo || '',
+          };
+          const loadedReverseCharge = inv.reverseCharge === 'Y' ? 'Y' : 'N';
+          setShipSameAsBilling(loadedShipSame);
+          setShipTo(loadedShipTo);
+          setTransport(loadedTransport);
+          setReverseCharge(loadedReverseCharge);
           setItems(inv.items?.length ? inv.items : [EMPTY_ITEM()]);
           setNotes(inv.notes || '');
           setTerms(inv.terms || '');
@@ -798,6 +781,10 @@ export function CreateInvoice({ invoiceId: propInvoiceId, onNavigate: propOnNavi
             selectedCustomerId: inv.customerId ? String(inv.customerId) : '',
             customerData: inv.customer || {},
             placeOfSupply: inv.placeOfSupply || inv.customer?.state || '',
+            reverseCharge: loadedReverseCharge,
+            shipSameAsBilling: loadedShipSame,
+            shipTo: loadedShipTo,
+            transport: loadedTransport,
             items: inv.items?.length ? inv.items : [EMPTY_ITEM()],
             notes: inv.notes || '',
             terms: inv.terms || '',
@@ -947,6 +934,9 @@ export function CreateInvoice({ invoiceId: propInvoiceId, onNavigate: propOnNavi
     invoiceNumber: invoiceNumber.trim(), invoiceDate, dueDate, status: targetStatus,
     customerId: selectedCustomerId ? (isNaN(selectedCustomerId) ? selectedCustomerId : Number(selectedCustomerId)) : null,
     customer: customerData, business: business || {}, placeOfSupply: effectivePos, taxType,
+    reverseCharge,
+    shipTo: shipSameAsBilling ? { name: '', address: '', gstin: '', state: '' } : shipTo,
+    transport,
     items: calc.items, taxableAmount: calc.taxableAmount, cgst: calc.cgst, sgst: calc.sgst,
     igst: calc.igst, totalTax: calc.totalTax, grandTotal: calc.grandTotal,
     roundOff: calc.roundOff, netTotal: calc.netTotal, notes, terms, bankDetails,
@@ -964,6 +954,10 @@ export function CreateInvoice({ invoiceId: propInvoiceId, onNavigate: propOnNavi
         const g = validateGSTIN(customerData.gstin);
         if (!g.isValid) errs.gstin = g.message || 'Invalid GSTIN format.';
       }
+      if (!shipSameAsBilling && shipTo.gstin?.trim()) {
+        const sg = validateGSTIN(shipTo.gstin);
+        if (!sg.isValid) errs.shipToGstin = sg.message || 'Invalid Ship-to GSTIN format.';
+      }
       if (!items.length) {
         errs.items = 'At least one item is required.';
       } else {
@@ -977,7 +971,7 @@ export function CreateInvoice({ invoiceId: propInvoiceId, onNavigate: propOnNavi
     setErrors(errs);
     const firstKey = Object.keys(errs)[0];
     if (firstKey) {
-      const map = { customerName: 'customer-name', placeOfSupply: 'place-of-supply', invoiceNumber: 'invoice-number', invoiceDate: 'invoice-date' };
+      const map = { customerName: 'customer-name', placeOfSupply: 'place-of-supply', invoiceNumber: 'invoice-number', invoiceDate: 'invoice-date', shipToGstin: 'shipto-gstin' };
       const el  = document.getElementById(map[firstKey] || firstKey);
       if (el) { el.scrollIntoView({ behavior: 'smooth', block: 'center' }); el.focus(); }
       return false;
@@ -1357,6 +1351,174 @@ export function CreateInvoice({ invoiceId: propInvoiceId, onNavigate: propOnNavi
               {/* 1px divider */}
               <Divider />
 
+              {/* COLLAPSIBLE SHIPPING & TRANSPORT SECTION */}
+              <div className="space-y-4">
+                <button
+                  type="button"
+                  onClick={() => setShowShippingTransport(p => !p)}
+                  aria-expanded={showShippingTransport}
+                  className="w-full flex items-center justify-between text-left cursor-pointer group"
+                >
+                  <span className="text-[15px] font-semibold text-text tracking-tight">
+                    Shipping and transport <span className="text-xs font-normal text-faint">(optional)</span>
+                  </span>
+                  <ChevronDown
+                    className={`w-4 h-4 text-muted transition-transform duration-200 ${showShippingTransport ? 'rotate-180' : ''}`}
+                  />
+                </button>
+
+                {showShippingTransport && (
+                  <div className="space-y-4 pt-2">
+                    {/* Shipping address same as billing */}
+                    <label className="inline-flex items-center gap-2.5 text-sm text-text cursor-pointer select-none">
+                      <input
+                        type="checkbox"
+                        checked={shipSameAsBilling}
+                        onChange={e => setShipSameAsBilling(e.target.checked)}
+                        className="w-4 h-4 rounded border-border accent-[var(--accent)] cursor-pointer"
+                      />
+                      <span>Shipping address same as billing</span>
+                    </label>
+
+                    {/* Ship-to fields when unchecked */}
+                    {!shipSameAsBilling && (
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 p-4 rounded-lg border border-border bg-bg">
+                        <Field label="Ship-to name" htmlFor="shipto-name">
+                          <Input
+                            id="shipto-name"
+                            type="text"
+                            maxLength={100}
+                            value={shipTo.name}
+                            placeholder="Recipient / Consignee name"
+                            onChange={e => setShipTo(p => ({ ...p, name: e.target.value }))}
+                          />
+                        </Field>
+                        <Field label="Ship-to state" htmlFor="shipto-state">
+                          <Select
+                            id="shipto-state"
+                            value={shipTo.state}
+                            className={!shipTo.state ? 'text-faint' : 'text-text'}
+                            onChange={e => setShipTo(p => ({ ...p, state: e.target.value }))}
+                          >
+                            <option value="" className="text-faint">Select state</option>
+                            {INDIAN_STATES.map(s => (
+                              <option key={s.code} value={s.name} className="text-text">{s.code} — {s.name}</option>
+                            ))}
+                          </Select>
+                        </Field>
+                        <Field label="Ship-to GSTIN" htmlFor="shipto-gstin" optional error={errors.shipToGstin}>
+                          <Input
+                            id="shipto-gstin"
+                            type="text"
+                            maxLength={15}
+                            value={shipTo.gstin}
+                            placeholder="27AAAAA0000A1Z5"
+                            error={errors.shipToGstin}
+                            onChange={e => {
+                              setShipTo(p => ({ ...p, gstin: e.target.value.toUpperCase() }));
+                              setErrors(p => ({ ...p, shipToGstin: null }));
+                            }}
+                          />
+                        </Field>
+                        <Field label="Ship-to address" htmlFor="shipto-address">
+                          <Textarea
+                            id="shipto-address"
+                            rows={2}
+                            maxLength={300}
+                            value={shipTo.address}
+                            placeholder="Delivery street, city, PIN"
+                            onChange={e => setShipTo(p => ({ ...p, address: e.target.value }))}
+                          />
+                        </Field>
+                      </div>
+                    )}
+
+                    {/* Transport & Reverse Charge fields */}
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                      <Field label="Transport" htmlFor="transport-name" optional>
+                        <Input
+                          id="transport-name"
+                          type="text"
+                          maxLength={100}
+                          value={transport.transport}
+                          placeholder="e.g. SELF"
+                          onChange={e => setTransport(p => ({ ...p, transport: e.target.value }))}
+                        />
+                      </Field>
+                      <Field label="Vehicle no." htmlFor="transport-vehicle" optional>
+                        <Input
+                          id="transport-vehicle"
+                          type="text"
+                          maxLength={100}
+                          value={transport.vehicleNo}
+                          placeholder="e.g. DL01AB1234"
+                          onChange={e => setTransport(p => ({ ...p, vehicleNo: e.target.value }))}
+                        />
+                      </Field>
+                      <Field label="Station" htmlFor="transport-station" optional>
+                        <Input
+                          id="transport-station"
+                          type="text"
+                          maxLength={100}
+                          value={transport.station}
+                          placeholder="e.g. DELHI"
+                          onChange={e => setTransport(p => ({ ...p, station: e.target.value }))}
+                        />
+                      </Field>
+                      <Field label="E-way bill no." htmlFor="transport-eway" optional>
+                        <Input
+                          id="transport-eway"
+                          type="text"
+                          maxLength={100}
+                          value={transport.ewayBillNo}
+                          placeholder="E-Way bill number"
+                          onChange={e => setTransport(p => ({ ...p, ewayBillNo: e.target.value }))}
+                        />
+                      </Field>
+                      <Field label="GR/RR no." htmlFor="transport-grr" optional>
+                        <Input
+                          id="transport-grr"
+                          type="text"
+                          maxLength={100}
+                          value={transport.grrNo}
+                          placeholder="GR / RR number"
+                          onChange={e => setTransport(p => ({ ...p, grrNo: e.target.value }))}
+                        />
+                      </Field>
+                      <Field label="Reverse charge" htmlFor="reverse-charge">
+                        <div
+                          id="reverse-charge"
+                          role="group"
+                          aria-label="Reverse charge"
+                          className="inline-flex h-10 p-1 rounded-lg border border-border bg-bg w-full"
+                        >
+                          {[
+                            { val: 'N', label: 'No' },
+                            { val: 'Y', label: 'Yes' },
+                          ].map(opt => (
+                            <button
+                              key={opt.val}
+                              type="button"
+                              onClick={() => setReverseCharge(opt.val)}
+                              className={`flex-1 rounded-md text-xs font-medium transition-colors cursor-pointer ${
+                                reverseCharge === opt.val
+                                  ? 'bg-surface text-text shadow-xs border border-border'
+                                  : 'text-muted hover:text-text'
+                              }`}
+                            >
+                              {opt.label}
+                            </button>
+                          ))}
+                        </div>
+                      </Field>
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              {/* 1px divider */}
+              <Divider />
+
               {/* 2. ITEMS SECTION */}
               <div className="space-y-4">
                 <SectionHeading
@@ -1461,13 +1623,34 @@ export function CreateInvoice({ invoiceId: propInvoiceId, onNavigate: propOnNavi
 
       {/* ══ PREVIEW MODAL ═════════════════════════════════════════════════════ */}
       {showPreviewModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-bg/80 backdrop-blur-sm">
-          <div className="w-full max-w-2xl max-h-[90vh] overflow-y-auto rounded-xl">
-            <PreviewSheet
-              payload={buildPayload()}
-              calc={calc}
-              onClose={() => setShowPreviewModal(false)}
-            />
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 bg-[var(--backdrop)] backdrop-blur-xs">
+          <div className="w-full max-w-4xl max-h-[94vh] flex flex-col rounded-xl bg-bg border border-border shadow-[var(--shadow-elevated)] overflow-hidden print-page">
+            <div className="no-print flex items-center justify-between px-4 sm:px-6 py-3 bg-surface border-b border-border shrink-0">
+              <span className="text-sm font-semibold text-text">Invoice Preview</span>
+              <div className="flex items-center gap-2">
+                <Button variant="secondary" size="sm" onClick={() => window.print()}>
+                  <Printer className="w-3.5 h-3.5" /> Print
+                </Button>
+                <Button variant="primary" size="sm" onClick={handleDownloadPdf}>
+                  <Download className="w-3.5 h-3.5" /> Download PDF
+                </Button>
+                <button
+                  type="button"
+                  onClick={() => setShowPreviewModal(false)}
+                  className="p-1.5 rounded-lg text-muted hover:text-text hover:bg-surface-hover transition-colors cursor-pointer"
+                  aria-label="Close preview"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+            </div>
+            <div className="p-4 sm:p-6 overflow-y-auto flex-1 print-page">
+              <div className="rounded-xl border border-border bg-white p-4 sm:p-8 shadow-[var(--shadow-card)] overflow-x-auto max-w-[850px] mx-auto print-page">
+                <div className="min-w-[680px] sm:min-w-0">
+                  <InvoiceDocument invoice={buildPayload()} />
+                </div>
+              </div>
+            </div>
           </div>
         </div>
       )}

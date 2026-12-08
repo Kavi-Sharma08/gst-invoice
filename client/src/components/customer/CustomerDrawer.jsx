@@ -346,7 +346,7 @@ export function CustomerDrawer({
     <>
       {/* Backdrop — on dirty form, clicking triggers inline confirm rather than closing */}
       <div
-        className="fixed inset-0 z-40 bg-black/50 transition-opacity"
+        className="fixed inset-0 z-40 bg-[var(--backdrop)] transition-opacity"
         aria-hidden="true"
         onClick={attemptClose}
       />
