@@ -39,7 +39,7 @@ const productSchema = new mongoose.Schema(
     unit: {
       type: String,
       trim: true,
-      default: 'Nos'
+      default: ''
     },
     description: {
       type: String,

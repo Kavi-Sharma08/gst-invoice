@@ -60,7 +60,6 @@ export function InvoiceItemsTable({
         description: '',
         hsnSac: '',
         quantity: 1,
-        unit: 'Nos',
         rate: 0,
         discount: 0,
         gstRate: 18
@@ -75,7 +74,6 @@ export function InvoiceItemsTable({
           description: '',
           hsnSac: '',
           quantity: 1,
-          unit: 'Nos',
           rate: 0,
           discount: 0,
           gstRate: 18

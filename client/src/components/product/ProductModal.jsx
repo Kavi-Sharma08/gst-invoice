@@ -4,6 +4,7 @@ import { Input } from '../ui/Input';
 import { Select } from '../ui/Select';
 import { Button } from '../ui/Button';
 import { Alert } from '../ui/Alert';
+import { RateInput } from '../ui/RateInput';
 import { GST_RATES } from '../../gst/taxRules';
 
 export function ProductModal({ isOpen, onClose, onSave, initialData = null }) {
@@ -13,7 +14,6 @@ export function ProductModal({ isOpen, onClose, onSave, initialData = null }) {
     hsnSac: '',
     gstRate: 18,
     rate: '',
-    unit: 'Nos',
     description: ''
   });
 
@@ -27,8 +27,7 @@ export function ProductModal({ isOpen, onClose, onSave, initialData = null }) {
         type: initialData.type || 'Service',
         hsnSac: initialData.hsnSac || '',
         gstRate: initialData.gstRate ?? 18,
-        rate: initialData.rate !== undefined ? initialData.rate : '',
-        unit: initialData.unit || 'Nos',
+        rate: initialData.rate !== undefined && initialData.rate !== null ? String(initialData.rate) : '',
         description: initialData.description || ''
       });
     } else {
@@ -38,7 +37,6 @@ export function ProductModal({ isOpen, onClose, onSave, initialData = null }) {
         hsnSac: '',
         gstRate: 18,
         rate: '',
-        unit: 'Nos',
         description: ''
       });
     }
@@ -110,7 +108,7 @@ export function ProductModal({ isOpen, onClose, onSave, initialData = null }) {
           />
         </div>
 
-        <div className="grid grid-cols-3 gap-3">
+        <div className="grid grid-cols-2 gap-3">
           <Select
             label="GST Rate"
             value={formData.gstRate}
@@ -118,23 +116,16 @@ export function ProductModal({ isOpen, onClose, onSave, initialData = null }) {
             options={GST_RATES}
           />
 
-          <Input
-            label="Default Rate"
-            type="number"
-            step="any"
-            min="0"
-            prefix="₹"
-            placeholder="0.00"
-            value={formData.rate}
-            onChange={(e) => setFormData({ ...formData, rate: e.target.value })}
-          />
-
-          <Select
-            label="Unit"
-            value={formData.unit}
-            onChange={(e) => setFormData({ ...formData, unit: e.target.value })}
-            options={['Nos', 'Hours', 'Days', 'Months', 'Sessions', 'Pcs', 'Kg', 'Units', 'Set']}
-          />
+          <div className="w-full">
+            <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+              Default Rate
+            </label>
+            <RateInput
+              value={formData.rate}
+              placeholder="0.00"
+              onChange={(val) => setFormData({ ...formData, rate: val })}
+            />
+          </div>
         </div>
 
         <div className="w-full">

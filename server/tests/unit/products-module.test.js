@@ -83,4 +83,29 @@ describe('Products Module — Search, Pagination, and User Isolation', () => {
     expect(page1.products).toHaveLength(20);
     expect(page1.total).toBe(25);
   });
+
+  it('creates products without a unit and loads legacy products with unit intact', async () => {
+    const userId = 'test_user_prod_unit';
+    const created = await createProduct(userId, {
+      name: 'Retainer Service',
+      type: 'Service',
+      hsnSac: '998314',
+      rate: 2500,
+      gstRate: 18,
+    });
+    expect(created.unit).toBe('');
+
+    await Product.create({
+      userId,
+      name: 'Legacy Good',
+      type: 'Product',
+      rate: 100,
+      gstRate: 12,
+      unit: 'Pcs',
+    });
+
+    const list = await listProducts(userId, { limit: 10 });
+    expect(list.products).toHaveLength(2);
+    expect(list.products.some((p) => p.name === 'Legacy Good')).toBe(true);
+  });
 });

@@ -6,7 +6,7 @@ export const productSchema = z.object({
   hsnSac: z.string().max(20).optional().default(''),
   gstRate: z.number().min(0).max(100).default(18),
   rate: z.number().min(0).default(0),
-  unit: z.string().max(20).optional().default('Nos'),
+  unit: z.string().max(20).optional().default(''),
   description: z.string().max(1000).optional().default('')
 });
 

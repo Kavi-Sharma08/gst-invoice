@@ -24,15 +24,12 @@ import { useUnsavedChanges } from '../../utils/useUnsavedChanges';
 
 // ── Constants ─────────────────────────────────────────────────────────────────
 
-const UNITS = ['Nos', 'Hours', 'Days', 'Months', 'Sessions', 'Pcs', 'Kg', 'Units', 'Set'];
-
 const EMPTY_FORM = () => ({
   name: '',
   type: 'Service',
   hsnSac: '',
   gstRate: 18,
   rate: '',
-  unit: 'Nos',
   description: '',
 });
 
@@ -127,7 +124,6 @@ export function ProductDrawer({
           rate: initialData.rate !== undefined && initialData.rate !== null
             ? String(initialData.rate)
             : '',
-          unit: initialData.unit || 'Nos',
           description: initialData.description || '',
         };
         setShowDescription(!!initialData.description);
@@ -228,7 +224,6 @@ export function ProductDrawer({
         hsnSac: form.hsnSac.trim(),
         gstRate: Number(form.gstRate),
         rate: form.rate !== '' ? parseFloat(form.rate) : 0,
-        unit: form.unit,
         description: form.description.trim(),
       });
       onClose();
@@ -358,7 +353,7 @@ export function ProductDrawer({
           <div className="space-y-4">
             <p className="text-[13px] font-semibold text-text tracking-tight">Pricing</p>
 
-            {/* Rate + Unit side by side from sm */}
+            {/* Rate + GST rate side by side from sm */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               {/* Default rate */}
               <Field label="Default rate" htmlFor="product-rate" optional error={errors.rate}>
@@ -379,37 +374,25 @@ export function ProductDrawer({
                 />
               </Field>
 
-              {/* Unit */}
-              <Field label="Unit" htmlFor="product-unit">
+              {/* GST rate */}
+              <Field
+                label="GST rate"
+                htmlFor="product-gst"
+                helper={gstHint}
+              >
                 <SearchableSelect
-                  id="product-unit"
-                  value={form.unit}
-                  placeholder="Select unit"
-                  searchPlaceholder="Search unit..."
-                  options={UNITS.map((u) => ({ value: u, label: u }))}
-                  onChange={(val) => set('unit', val)}
+                  id="product-gst"
+                  value={form.gstRate}
+                  placeholder="Select GST rate"
+                  searchPlaceholder="Search GST rate..."
+                  options={GST_RATES.map((r) => ({
+                    value: r.value,
+                    label: GST_SHORT_LABELS[r.value] ?? `${r.value}%`,
+                  }))}
+                  onChange={(val) => set('gstRate', Number(val))}
                 />
               </Field>
             </div>
-
-            {/* GST rate — full width */}
-            <Field
-              label="GST rate"
-              htmlFor="product-gst"
-              helper={gstHint}
-            >
-              <SearchableSelect
-                id="product-gst"
-                value={form.gstRate}
-                placeholder="Select GST rate"
-                searchPlaceholder="Search GST rate..."
-                options={GST_RATES.map((r) => ({
-                  value: r.value,
-                  label: GST_SHORT_LABELS[r.value] ?? `${r.value}%`,
-                }))}
-                onChange={(val) => set('gstRate', Number(val))}
-              />
-            </Field>
           </div>
 
           {/* ── Section: Details (collapsible description) ──────────────── */}

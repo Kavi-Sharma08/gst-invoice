@@ -37,9 +37,9 @@ import { ConfirmDialog } from '../components/ui/ConfirmDialog';
 import { ProductDrawer } from '../components/product/ProductDrawer';
 import { PageHeader } from '../components/layout/PageHeader';
 
-// ── Unified grid template: Name | Type | HSN/SAC | Rate | GST | Unit | actions ─
+// ── Unified grid template: Name | Type | HSN/SAC | Rate | GST | actions ────────
 const PRODUCTS_GRID =
-  'grid grid-cols-[minmax(0,2fr)_90px_110px_minmax(0,1fr)_80px_80px_48px] gap-4 px-4 items-center';
+  'grid grid-cols-[minmax(0,2fr)_90px_110px_minmax(0,1fr)_80px_48px] gap-4 px-4 items-center';
 
 // ── Type filter tabs ──────────────────────────────────────────────────────────
 const TYPE_TABS = [
@@ -415,7 +415,6 @@ export function Products() {
                   <div>HSN / SAC</div>
                   <div className="text-right">Rate</div>
                   <div>GST</div>
-                  <div>Unit</div>
                   <div className="flex justify-end">
                     <span className="sr-only">Actions</span>
                   </div>
@@ -470,11 +469,6 @@ export function Products() {
                           {p.gstRate ?? 18}%
                         </div>
 
-                        {/* Unit */}
-                        <div className="text-muted truncate">
-                          {p.unit || 'Nos'}
-                        </div>
-
                         {/* Kebab menu */}
                         <div
                           className="flex justify-end"
@@ -524,7 +518,7 @@ export function Products() {
                         </div>
                       </div>
 
-                      {/* Muted detail line: HSN/SAC · Type · GST · Unit */}
+                      {/* Muted detail line: HSN/SAC · Type · GST */}
                       <div className="text-xs text-muted flex items-center gap-1.5 flex-wrap">
                         {p.hsnSac && (
                           <>
@@ -535,8 +529,6 @@ export function Products() {
                         <span>{p.type === 'Service' ? 'Service' : 'Goods'}</span>
                         <span className="text-faint">·</span>
                         <span>{p.gstRate ?? 18}% GST</span>
-                        <span className="text-faint">·</span>
-                        <span>{p.unit || 'Nos'}</span>
                       </div>
 
                       {/* Description (if present) */}
