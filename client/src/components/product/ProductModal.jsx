@@ -85,7 +85,7 @@ export function ProductModal({ isOpen, onClose, onSave, initialData = null }) {
 
         <Input
           label="Item / Service Name"
-          placeholder="e.g. Website Design & Development"
+          placeholder="Enter product or service name"
           required
           value={formData.name}
           onChange={(e) => setFormData({ ...formData, name: e.target.value })}

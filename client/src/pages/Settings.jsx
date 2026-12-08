@@ -22,7 +22,8 @@ import { invoicesApi } from '../api/invoices.api';
 import { INDIAN_STATES, getStateByCode } from '../gst/taxRules';
 import { validateGSTIN } from '../gst/validateGSTIN';
 import { useUnsavedChanges, useNavigationBlocker } from '../utils/useUnsavedChanges';
-import { Field, Input, Select, Textarea, Button } from '../components/invoice/InvoiceEditorUI';
+import { Field, Input, Textarea, Button } from '../components/invoice/InvoiceEditorUI';
+import { SearchableSelect } from '../components/ui/SearchableSelect';
 import { ConfirmDialog } from '../components/ui/ConfirmDialog';
 import { PageHeader } from '../components/layout/PageHeader';
 
@@ -510,31 +511,32 @@ export function Settings() {
               error={errors.state}
               helper="Used to decide CGST + SGST or IGST"
             >
-              <Select
-                ref={stateRef}
+              <SearchableSelect
                 id="state"
-                name="state"
                 value={form.state}
-                error={errors.state}
-                onChange={(e) => set('state', e.target.value)}
-                onBlur={() => {
-                  if (!form.state.trim()) {
-                    setErrors((prev) => ({ ...prev, state: 'State is required.' }));
-                  } else {
+                placeholder="Select state"
+                searchPlaceholder="Search state..."
+                error={Boolean(errors.state)}
+                options={INDIAN_STATES.map((s) => ({
+                  value: s.name,
+                  label: `${s.code} - ${s.name}`,
+                  keywords: `${s.code} ${s.name}`,
+                }))}
+                onChange={(val) => {
+                  set('state', val);
+                  if (val && val.trim()) {
                     setErrors((prev) => {
                       const { state: _, ...rest } = prev;
                       return rest;
                     });
                   }
                 }}
-              >
-                <option value="">Select state</option>
-                {INDIAN_STATES.map((s) => (
-                  <option key={s.code} value={s.name}>
-                    {s.code} - {s.name}
-                  </option>
-                ))}
-              </Select>
+                onBlur={() => {
+                  if (!form.state.trim()) {
+                    setErrors((prev) => ({ ...prev, state: 'State is required.' }));
+                  }
+                }}
+              />
             </Field>
 
             {/* Email & Phone side-by-side from sm */}

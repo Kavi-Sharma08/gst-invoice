@@ -203,26 +203,24 @@ export function AceternitySidebar() {
         </div>
       </aside>
 
-      {/* ── 3. TABLET (md to lg, 768px-1023px): w-16 icon rail in flow; expanding overlays content ── */}
-      <div className="no-print hidden md:block lg:hidden w-16 shrink-0 relative z-30">
+      {/* ── 3. TABLET (md to lg, 768px-1023px): w-16 compact icon rail in flow, never overlaps content ── */}
+      <div className="no-print hidden md:block lg:hidden w-16 shrink-0 relative z-20">
         <aside
-          className="w-16 hover:w-60 focus-within:w-60 absolute inset-y-0 left-0 h-dvh bg-surface border-r border-border transition-[width] duration-300 ease-in-out flex flex-col p-3 overflow-hidden hover:shadow-2xl focus-within:shadow-2xl group"
+          className="w-16 sticky top-0 h-dvh bg-surface border-r border-border flex flex-col items-center p-3 overflow-hidden"
         >
           {/* Logo */}
           <Link
             to={PATHS.APP.DASHBOARD}
-            className="flex items-center gap-3 font-semibold text-text h-10 px-1 overflow-hidden shrink-0"
+            title="BillGST"
+            className="flex items-center justify-center font-semibold text-text h-10 shrink-0"
           >
             <i className="w-9 h-9 rounded-lg bg-surface border border-border flex items-center justify-center not-italic font-bold text-text shrink-0">
               ₹
             </i>
-            <span className="opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition-opacity duration-200 whitespace-nowrap text-base">
-              BillGST <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded-full bg-border text-muted">v2.0</span>
-            </span>
           </Link>
 
           {/* Main group */}
-          <nav className="flex-1 py-4 space-y-1 overflow-y-auto overflow-x-hidden">
+          <nav className="flex-1 py-4 space-y-1 overflow-y-auto overflow-x-hidden w-full">
             {MAIN_NAV_LINKS.map((item) => {
               const active = isLinkActive(item.to);
               const Icon = item.icon;
@@ -231,53 +229,38 @@ export function AceternitySidebar() {
                   key={item.to}
                   to={item.to}
                   title={item.label}
-                  className={`relative flex items-center h-10 px-2.5 rounded-lg text-sm font-medium transition-colors ${
+                  aria-label={item.label}
+                  className={`relative flex items-center justify-center h-10 w-10 mx-auto rounded-lg text-sm font-medium transition-colors ${
                     active
                       ? 'bg-surface-hover text-text font-semibold before:content-[""] before:absolute before:left-0 before:top-1.5 before:bottom-1.5 before:w-0.5 before:bg-accent before:rounded-full'
                       : 'text-muted hover:text-text hover:bg-surface-hover'
                   }`}
                 >
-                  <span className="w-5 flex items-center justify-center shrink-0">
-                    <Icon className="w-4 h-4" />
-                  </span>
-                  <span className="ml-3 opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition-opacity duration-200 whitespace-nowrap">
-                    {item.label}
-                  </span>
+                  <Icon className="w-4 h-4" />
                 </NavLink>
               );
             })}
           </nav>
 
           {/* Bottom group: Settings */}
-          <div className="pt-2 pb-1 border-t border-border overflow-hidden shrink-0">
+          <div className="pt-2 pb-1 border-t border-border w-full shrink-0">
             <NavLink
               to={PATHS.APP.SETTINGS}
               title="Settings"
-              className={`relative flex items-center h-10 px-2.5 rounded-lg text-sm font-medium transition-colors ${
+              aria-label="Settings"
+              className={`relative flex items-center justify-center h-10 w-10 mx-auto rounded-lg text-sm font-medium transition-colors ${
                 isLinkActive(PATHS.APP.SETTINGS)
                   ? 'bg-surface-hover text-text font-semibold before:content-[""] before:absolute before:left-0 before:top-1.5 before:bottom-1.5 before:w-0.5 before:bg-accent before:rounded-full'
                   : 'text-muted hover:text-text hover:bg-surface-hover'
               }`}
             >
-              <span className="w-5 flex items-center justify-center shrink-0">
-                <Settings className="w-4 h-4" />
-              </span>
-              <span className="ml-3 opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition-opacity duration-200 whitespace-nowrap">
-                Settings
-              </span>
+              <Settings className="w-4 h-4" />
             </NavLink>
           </div>
 
           {/* Bottom user */}
-          <div className="pt-2 border-t border-border overflow-hidden shrink-0">
-            {user && (
-              <div className="flex items-center gap-2.5 px-1 py-1">
-                <UserButton afterSignOutUrl={PATHS.ROOT} />
-                <span className="opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition-opacity duration-200 text-xs font-medium text-muted truncate whitespace-nowrap">
-                  {user.name || user.email}
-                </span>
-              </div>
-            )}
+          <div className="pt-2 border-t border-border w-full flex justify-center shrink-0">
+            {user && <UserButton afterSignOutUrl={PATHS.ROOT} />}
           </div>
         </aside>
       </div>

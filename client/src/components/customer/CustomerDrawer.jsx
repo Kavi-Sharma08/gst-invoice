@@ -16,8 +16,9 @@ import React, {
 import { useQueryClient } from '@tanstack/react-query';
 import { X, ChevronDown, Loader2, AlertCircle, AlertTriangle, Plus, ExternalLink } from 'lucide-react';
 import {
-  Field, Input, Select, Button, Textarea
+  Field, Input, Button, Textarea
 } from '../invoice/InvoiceEditorUI';
+import { SearchableSelect } from '../ui/SearchableSelect';
 import { INDIAN_STATES, getStateByCode } from '../../gst/taxRules';
 import { validateGSTIN } from '../../gst/validateGSTIN';
 import {
@@ -506,20 +507,20 @@ export function CustomerDrawer({
 
             {/* State / Place of supply */}
             <Field label="State / Place of supply" htmlFor="state" optional error={errors.state}>
-              <Select
+              <SearchableSelect
                 id="state"
-                name="state"
                 value={form.state}
-                onChange={e => set('state', e.target.value)}
-                className={!form.state ? 'text-faint' : 'text-text'}
-              >
-                <option value="" className="text-faint">Select state</option>
-                {INDIAN_STATES.map(s => (
-                  <option key={s.code} value={s.name} className="text-text">
-                    {s.code} — {s.name}
-                  </option>
-                ))}
-              </Select>
+                placeholder="Select state"
+                searchPlaceholder="Search state..."
+                clearable
+                error={Boolean(errors.state)}
+                options={INDIAN_STATES.map(s => ({
+                  value: s.name,
+                  label: `${s.code} — ${s.name}`,
+                  keywords: `${s.code} ${s.name}`,
+                }))}
+                onChange={val => set('state', val)}
+              />
             </Field>
           </div>
 

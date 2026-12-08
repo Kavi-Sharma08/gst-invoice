@@ -17,14 +17,15 @@
  *  - Reduced vertical spacing above the form
  */
 
-import React, {
-  useState, useEffect, useRef, useMemo, useCallback, useId
+import {
+  useState, useEffect, useRef, useMemo, useCallback
 } from 'react';
+import { createPortal } from 'react-dom';
 import { useParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import {
   ArrowLeft, Trash2, Plus, Download, Save,
-  ChevronDown, AlertCircle, Eye, X, CheckCircle2
+  ChevronDown, AlertCircle, Eye, X, CheckCircle2, Loader2
 } from 'lucide-react';
 
 import { useAuth }          from '@/features/auth';
@@ -46,8 +47,9 @@ import { useUnsavedChanges, useNavigationBlocker }  from '../utils/useUnsavedCha
 import { ConfirmDialog }                            from '../components/ui/ConfirmDialog';
 import { InvoiceDocument }                          from '../components/invoice/document/InvoiceDocument';
 import {
-  Field, Input, Select, Button, SectionHeading, Divider, Textarea
+  Field, Input, Button, SectionHeading, Divider, Textarea
 } from '../components/invoice/InvoiceEditorUI';
+import { SearchableSelect } from '../components/ui/SearchableSelect';
 
 // Helper to normalize invoice form values for deep dirty comparison
 function extractInvoiceValues(inv) {
@@ -134,7 +136,7 @@ const EMPTY_ITEM = () => ({
   hsnSac:      '',
   quantity:    '1',
   unit:        'Nos',
-  rate:        '0',
+  rate:        '',
   discount:    0,
   gstRate:     18,
 });
@@ -144,52 +146,142 @@ const ITEM_UNITS = [
   'Pair', 'Dozen', 'Sq.ft', 'Hrs', 'Day', 'Month', 'Service', 'Other',
 ];
 
-// Exact grid template for items: Description flexible, Unit & Qty fit cleanly, fills entire width
-const ITEMS_GRID_CLASS = 'grid-cols-[minmax(0,1fr)_96px_72px_88px_98px_82px_104px_36px] gap-2.5';
+const GST_RATE_OPTIONS = [
+  { value: 0, label: '0%' },
+  { value: 5, label: '5%' },
+  { value: 12, label: '12%' },
+  { value: 18, label: '18%' },
+  { value: 28, label: '28%' },
+];
 
-// ── CustomerCombobox ──────────────────────────────────────────────────────────
-// Calls customersApi.search with a 300ms debounce. An empty query shows recent customers.
+// Exact grid template for items: Description flexible, Unit & Qty fit cleanly, fills entire width
+const ITEMS_GRID_CLASS = 'grid-cols-[minmax(0,1fr)_104px_80px_92px_104px_86px_104px_36px] gap-2.5';
+
+// ── CustomerCombobox (Portal + Upward Flip + Keyboard Navigation) ─────────────
 function CustomerCombobox({ value, onChange, onSelectCustomer, error, id = 'customer-name', onQuickAdd }) {
   const [open, setOpen] = useState(false);
   const [results, setResults] = useState([]);
-  const containerRef    = useRef(null);
+  const [loading, setLoading] = useState(false);
+  const [activeIndex, setActiveIndex] = useState(0);
+  const [coords, setCoords] = useState({ top: 0, left: 0, width: 260, openUpward: false, maxHeight: 224 });
 
-  const debouncedQuery = useDebounce(value, 300);
+  const containerRef = useRef(null);
+  const menuRef = useRef(null);
+
+  const debouncedQuery = useDebounce(value, 250);
+
+  const updatePosition = useCallback(() => {
+    const el = containerRef.current;
+    if (!el) return;
+    const rect = el.getBoundingClientRect();
+    const viewportH = window.innerHeight;
+    const viewportW = window.innerWidth;
+    const spaceBelow = viewportH - rect.bottom - 8;
+    const spaceAbove = rect.top - 8;
+    const openUpward = spaceBelow < 240 && spaceAbove > spaceBelow;
+    const availableSpace = openUpward ? spaceAbove : spaceBelow;
+    const maxHeight = Math.max(120, Math.min(224, availableSpace - 8));
+    const width = Math.max(rect.width, 240);
+    const left = Math.max(8, Math.min(rect.left, viewportW - width - 8));
+
+    setCoords({
+      top: openUpward ? rect.top - 4 : rect.bottom + 4,
+      left,
+      width,
+      openUpward,
+      maxHeight,
+    });
+  }, []);
 
   useEffect(() => {
     let active = true;
     if (open) {
+      updatePosition();
+      setLoading(true);
       customersApi
-        .search({ q: (debouncedQuery || '').trim(), limit: 10 })
+        .search({ q: (debouncedQuery || '').trim(), limit: 25 })
         .then((res) => {
           if (active) {
             const list = Array.isArray(res?.data) ? res.data : [];
             setResults(list);
+            setActiveIndex(0);
           }
         })
         .catch(() => {
           if (active) setResults([]);
+        })
+        .finally(() => {
+          if (active) setLoading(false);
         });
     }
     return () => {
       active = false;
     };
-  }, [open, debouncedQuery]);
+  }, [open, debouncedQuery, updatePosition]);
 
-  // Show quick-add option when typed text doesn't match any customer exactly
+  useEffect(() => {
+    if (!open) return;
+    const onScrollOrResize = () => updatePosition();
+    window.addEventListener('scroll', onScrollOrResize, true);
+    window.addEventListener('resize', onScrollOrResize);
+    return () => {
+      window.removeEventListener('scroll', onScrollOrResize, true);
+      window.removeEventListener('resize', onScrollOrResize);
+    };
+  }, [open, updatePosition]);
+
   const showQuickAdd = Boolean(
     onQuickAdd &&
     value.trim() &&
     !results.some(c => c.name?.toLowerCase() === value.trim().toLowerCase())
   );
 
+  const totalItems = results.length + (showQuickAdd ? 1 : 0);
+
   useEffect(() => {
+    if (!open) return;
     function outside(e) {
-      if (containerRef.current && !containerRef.current.contains(e.target)) setOpen(false);
+      if (
+        containerRef.current?.contains(e.target) ||
+        menuRef.current?.contains(e.target)
+      ) {
+        return;
+      }
+      setOpen(false);
     }
     document.addEventListener('mousedown', outside);
     return () => document.removeEventListener('mousedown', outside);
-  }, []);
+  }, [open]);
+
+  const handleKeyDown = (e) => {
+    if (!open && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) {
+      e.preventDefault();
+      updatePosition();
+      setOpen(true);
+      return;
+    }
+    if (!open) return;
+
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      setOpen(false);
+    } else if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      if (totalItems > 0) setActiveIndex(prev => (prev + 1) % totalItems);
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      if (totalItems > 0) setActiveIndex(prev => (prev - 1 + totalItems) % totalItems);
+    } else if (e.key === 'Enter' && totalItems > 0) {
+      e.preventDefault();
+      if (activeIndex < results.length) {
+        onSelectCustomer(results[activeIndex]);
+        setOpen(false);
+      } else if (showQuickAdd) {
+        setOpen(false);
+        onQuickAdd(value.trim());
+      }
+    }
+  };
 
   return (
     <div ref={containerRef} className="relative w-full">
@@ -197,17 +289,22 @@ function CustomerCombobox({ value, onChange, onSelectCustomer, error, id = 'cust
         <Input
           id={id}
           type="text"
+          role="combobox"
+          aria-expanded={open}
+          aria-autocomplete="list"
           value={value}
           autoComplete="off"
-          placeholder="Customer name"
+          placeholder="Enter customer name"
           error={error}
-          onChange={e => { onChange(e.target.value); setOpen(true); }}
-          onFocus={() => setOpen(true)}
+          className="pr-9"
+          onChange={e => { onChange(e.target.value); updatePosition(); setOpen(true); }}
+          onFocus={() => { updatePosition(); setOpen(true); }}
+          onKeyDown={handleKeyDown}
         />
         <button
           type="button"
           tabIndex={-1}
-          onClick={() => setOpen(o => !o)}
+          onClick={() => { if (!open) updatePosition(); setOpen(o => !o); }}
           aria-label="Toggle saved customers"
           className="absolute right-2 top-1/2 -translate-y-1/2 text-muted hover:text-text p-1 cursor-pointer"
         >
@@ -215,40 +312,80 @@ function CustomerCombobox({ value, onChange, onSelectCustomer, error, id = 'cust
         </button>
       </div>
 
-      {open && (results.length > 0 || showQuickAdd) && (
+      {open && typeof document !== 'undefined' && createPortal(
         <ul
+          ref={menuRef}
           role="listbox"
-          className="absolute z-50 left-0 right-0 mt-1 max-h-56 overflow-y-auto rounded-lg bg-surface border border-border shadow-xl py-1 text-sm"
+          style={{
+            position: 'fixed',
+            top: coords.openUpward ? undefined : `${coords.top}px`,
+            bottom: coords.openUpward ? `${window.innerHeight - coords.top}px` : undefined,
+            left: `${coords.left}px`,
+            width: `${coords.width}px`,
+            maxHeight: `${coords.maxHeight}px`,
+            zIndex: 60,
+          }}
+          className="overflow-y-auto rounded-lg bg-surface border border-border shadow-[var(--shadow-elevated)] py-1 text-sm"
         >
-          {results.map(c => (
-            <li
-              key={c._id || c.id}
-              role="option"
-              onClick={() => { onSelectCustomer(c); setOpen(false); }}
-              className="px-3 py-2.5 hover:bg-border cursor-pointer flex items-center justify-between border-b border-border last:border-0"
-            >
-              <div>
-                <div className="font-medium text-text">{c.name}</div>
-                <div className="text-xs text-muted mt-0.5">
-                  {c.gstin ? `GSTIN: ${c.gstin}` : getCustomerTypeLabel(c.customerType)}
-                  {c.state ? ` · ${c.state}` : ''}
-                </div>
-              </div>
-              <span className="text-xs text-accent font-medium ml-4 shrink-0">Select</span>
+          {loading ? (
+            <li className="px-3 py-3 text-xs text-muted flex items-center gap-2">
+              <Loader2 className="w-3.5 h-3.5 animate-spin" />
+              <span>Searching customers…</span>
             </li>
-          ))}
+          ) : results.length === 0 && !showQuickAdd ? (
+            <li className="px-3 py-3 text-xs text-muted text-center">
+              No saved customers found. Type a name to add.
+            </li>
+          ) : (
+            <>
+              {results.map((c, idx) => (
+                <li
+                  key={c._id || c.id}
+                  role="option"
+                  aria-selected={idx === activeIndex}
+                  onMouseEnter={() => setActiveIndex(idx)}
+                  onMouseDown={(e) => {
+                    e.preventDefault();
+                    onSelectCustomer(c);
+                    setOpen(false);
+                  }}
+                  className={`px-3 py-2.5 cursor-pointer flex items-center justify-between border-b border-border last:border-0 ${
+                    idx === activeIndex ? 'bg-surface-hover' : 'hover:bg-surface-hover'
+                  }`}
+                >
+                  <div className="min-w-0">
+                    <div className="font-medium text-text truncate">{c.name}</div>
+                    <div className="text-xs text-muted mt-0.5 truncate">
+                      {c.gstin ? `GSTIN: ${c.gstin}` : getCustomerTypeLabel(c.customerType)}
+                      {c.state ? ` · ${c.state}` : ''}
+                    </div>
+                  </div>
+                  <span className="text-xs text-accent font-medium ml-4 shrink-0">Select</span>
+                </li>
+              ))}
 
-          {showQuickAdd && (
-            <li
-              role="option"
-              onClick={() => { setOpen(false); onQuickAdd(value.trim()); }}
-              className="px-3 py-2.5 hover:bg-accent/10 cursor-pointer flex items-center gap-2 text-accent font-medium border-t border-border"
-            >
-              <Plus className="w-3.5 h-3.5 shrink-0" />
-              Add "{value.trim()}" as new customer
-            </li>
+              {showQuickAdd && (
+                <li
+                  role="option"
+                  aria-selected={activeIndex === results.length}
+                  onMouseEnter={() => setActiveIndex(results.length)}
+                  onMouseDown={(e) => {
+                    e.preventDefault();
+                    setOpen(false);
+                    onQuickAdd(value.trim());
+                  }}
+                  className={`px-3 py-2.5 cursor-pointer flex items-center gap-2 text-accent font-medium border-t border-border ${
+                    activeIndex === results.length ? 'bg-accent/10' : 'hover:bg-accent/10'
+                  }`}
+                >
+                  <Plus className="w-3.5 h-3.5 shrink-0" />
+                  Add "{value.trim()}" as new customer
+                </li>
+              )}
+            </>
           )}
-        </ul>
+        </ul>,
+        document.body
       )}
     </div>
   );
@@ -281,7 +418,7 @@ function DateInput({ id, value, onChange, placeholder, error }) {
 function ItemsHeader() {
   return (
     <div
-      className={`hidden @[680px]/form:grid items-center ${ITEMS_GRID_CLASS} py-1 text-xs font-medium text-muted uppercase tracking-wide`}
+      className={`hidden @[820px]/form:grid items-center ${ITEMS_GRID_CLASS} py-1 text-xs font-medium text-muted uppercase tracking-wide`}
     >
       <div>Description</div>
       <div>HSN/SAC</div>
@@ -295,13 +432,20 @@ function ItemsHeader() {
   );
 }
 
-// ── ItemRow (Desktop single-line vs Mobile stacked) ───────────────────────────
+// ── ItemRow (Desktop single-line vs Tablet/Mobile stacked card) ───────────────
 function ItemRow({ item, idx, totalRows, errors, onChange, onRemove }) {
   const descRef   = useRef(null);
   const amount    = (parseFloat(item.quantity) || 0) * (parseFloat(item.rate) || 0);
   const descError = errors[`item_${idx}_description`];
   const qtyError  = errors[`item_${idx}_quantity`];
   const rateError = errors[`item_${idx}_rate`];
+
+  const handleDecimalChange = (field, raw) => {
+    const cleaned = raw.replace(/,/g, '');
+    if (cleaned === '' || /^\d*\.?\d{0,4}$/.test(cleaned)) {
+      onChange(idx, field, cleaned);
+    }
+  };
 
   // Auto-resize description textarea
   useEffect(() => {
@@ -313,9 +457,9 @@ function ItemRow({ item, idx, totalRows, errors, onChange, onRemove }) {
 
   return (
     <>
-      {/* ── Desktop: single-line row (aligned flush with Items heading) ── */}
+      {/* ── Desktop: single-line row (>= 820px form width) ── */}
       <div
-        className={`hidden @[680px]/form:grid items-start ${ITEMS_GRID_CLASS} py-1.5 rounded-lg transition-colors hover:bg-bg`}
+        className={`hidden @[820px]/form:grid items-start ${ITEMS_GRID_CLASS} py-1.5 rounded-lg transition-colors hover:bg-bg`}
       >
         {/* Description: single-line by default, auto-resizes on long text */}
         <div>
@@ -323,7 +467,7 @@ function ItemRow({ item, idx, totalRows, errors, onChange, onRemove }) {
             ref={descRef}
             id={`item_${idx}_description`}
             rows={1}
-            placeholder="Item or service"
+            placeholder="Enter product or service description"
             value={item.description}
             onChange={e => {
               onChange(idx, 'description', e.target.value);
@@ -345,71 +489,62 @@ function ItemRow({ item, idx, totalRows, errors, onChange, onRemove }) {
         <div>
           <Input
             type="text"
-            placeholder="—"
+            placeholder="HSN/SAC"
             value={item.hsnSac}
             onChange={e => onChange(idx, 'hsnSac', e.target.value)}
           />
         </div>
 
-        {/* Qty: type="text" inputMode="numeric" (digits only, px-2 text-right) */}
+        {/* Qty */}
         <div>
           <Input
             id={`item_${idx}_quantity`}
             type="text"
-            inputMode="numeric"
+            inputMode="decimal"
+            placeholder="Qty"
             value={item.quantity ?? ''}
             error={qtyError}
             className="w-full px-2 text-right tabular-nums"
-            onChange={e => {
-              const digits = e.target.value.replace(/\D/g, '');
-              onChange(idx, 'quantity', digits);
-            }}
+            onChange={e => handleDecimalChange('quantity', e.target.value)}
           />
         </div>
 
         {/* Unit */}
         <div>
-          <Select
+          <SearchableSelect
             value={item.unit || 'Nos'}
+            placeholder="Unit"
+            searchPlaceholder="Search unit..."
             className="px-2"
-            onChange={e => onChange(idx, 'unit', e.target.value)}
-          >
-            {ITEM_UNITS.map(u => (
-              <option key={u} value={u}>{u}</option>
-            ))}
-          </Select>
+            options={ITEM_UNITS}
+            onChange={val => onChange(idx, 'unit', val)}
+          />
         </div>
 
-        {/* Rate: inputMode="decimal" */}
+        {/* Rate */}
         <div>
           <Input
             id={`item_${idx}_rate`}
             type="text"
             inputMode="decimal"
+            placeholder="Enter rate"
             value={item.rate ?? ''}
             error={rateError}
             className="w-full px-2 text-right tabular-nums"
-            onChange={e => {
-              const val = e.target.value;
-              if (val === '' || /^\d*\.?\d*$/.test(val)) {
-                onChange(idx, 'rate', val);
-              }
-            }}
+            onChange={e => handleDecimalChange('rate', e.target.value)}
           />
         </div>
 
-        {/* GST: short label */}
+        {/* GST */}
         <div>
-          <Select
-            value={item.gstRate}
-            onChange={e => onChange(idx, 'gstRate', Number(e.target.value))}
-          >
-            <option value={0}>0%</option>
-            <option value={5}>5%</option>
-            <option value={12}>12%</option>
-            <option value={18}>18%</option>
-            <option value={28}>28%</option>
-          </Select>
+          <SearchableSelect
+            value={item.gstRate ?? 18}
+            placeholder="GST"
+            searchPlaceholder="Rate..."
+            className="px-2"
+            options={GST_RATE_OPTIONS}
+            onChange={val => onChange(idx, 'gstRate', Number(val))}
+          />
         </div>
 
         {/* Amount: read-only, tabular-nums, text-right */}
@@ -432,12 +567,12 @@ function ItemRow({ item, idx, totalRows, errors, onChange, onRemove }) {
         </div>
       </div>
 
-      {/* ── Mobile: stacked block (when form width < 680px) ── */}
-      <div className="@[680px]/form:hidden space-y-3 p-3 rounded-lg border border-border bg-bg">
+      {/* ── Tablet & Mobile: spacious card (< 820px form width, incl. ~830px viewport) ── */}
+      <div className="@[820px]/form:hidden space-y-3 p-3.5 rounded-lg border border-border bg-bg">
         <Field label="Description" error={descError}>
           <textarea
             rows={2}
-            placeholder="Item or service"
+            placeholder="Enter product or service description"
             value={item.description}
             onChange={e => onChange(idx, 'description', e.target.value)}
             className={[
@@ -448,72 +583,62 @@ function ItemRow({ item, idx, totalRows, errors, onChange, onRemove }) {
           />
         </Field>
 
-        <div className="grid grid-cols-2 gap-2">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <Field label="HSN/SAC" optional>
             <Input
               type="text"
-              placeholder="—"
+              placeholder="Enter HSN/SAC code"
               value={item.hsnSac}
               onChange={e => onChange(idx, 'hsnSac', e.target.value)}
             />
           </Field>
           <Field label="Unit">
-            <Select
+            <SearchableSelect
               value={item.unit || 'Nos'}
-              onChange={e => onChange(idx, 'unit', e.target.value)}
-            >
-              {ITEM_UNITS.map(u => (
-                <option key={u} value={u}>{u}</option>
-              ))}
-            </Select>
+              placeholder="Select unit"
+              searchPlaceholder="Search unit..."
+              options={ITEM_UNITS}
+              onChange={val => onChange(idx, 'unit', val)}
+            />
           </Field>
         </div>
 
-        <div className="grid grid-cols-3 gap-2">
-          <Field label="Qty" error={qtyError}>
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <Field label="Quantity" error={qtyError}>
             <Input
               type="text"
-              inputMode="numeric"
+              inputMode="decimal"
+              placeholder="Enter quantity"
               value={item.quantity ?? ''}
               error={qtyError}
-              className="w-full px-2 text-right tabular-nums"
-              onChange={e => {
-                const digits = e.target.value.replace(/\D/g, '');
-                onChange(idx, 'quantity', digits);
-              }}
+              className="w-full px-3 text-right tabular-nums"
+              onChange={e => handleDecimalChange('quantity', e.target.value)}
             />
           </Field>
           <Field label="Rate (₹)" error={rateError}>
             <Input
               type="text"
               inputMode="decimal"
+              placeholder="Enter rate"
               value={item.rate ?? ''}
               error={rateError}
-              className="w-full px-2 text-right tabular-nums"
-              onChange={e => {
-                const val = e.target.value;
-                if (val === '' || /^\d*\.?\d*$/.test(val)) {
-                  onChange(idx, 'rate', val);
-                }
-              }}
+              className="w-full px-3 text-right tabular-nums"
+              onChange={e => handleDecimalChange('rate', e.target.value)}
             />
           </Field>
           <Field label="GST">
-            <Select
-              value={item.gstRate}
-              onChange={e => onChange(idx, 'gstRate', Number(e.target.value))}
-            >
-              <option value={0}>0%</option>
-              <option value={5}>5%</option>
-              <option value={12}>12%</option>
-              <option value={18}>18%</option>
-              <option value={28}>28%</option>
-            </Select>
+            <SearchableSelect
+              value={item.gstRate ?? 18}
+              placeholder="Select GST"
+              searchPlaceholder="Search GST..."
+              options={GST_RATE_OPTIONS}
+              onChange={val => onChange(idx, 'gstRate', Number(val))}
+            />
           </Field>
         </div>
 
         <div className="flex items-center justify-between pt-2 border-t border-border">
-          <span className="text-sm font-medium text-text tabular-nums">
+          <span className="text-sm font-semibold text-text tabular-nums">
             {formatCurrency(amount)}
           </span>
           <button
@@ -765,7 +890,15 @@ export function CreateInvoice({ invoiceId: propInvoiceId, onNavigate: propOnNavi
           setShipTo(loadedShipTo);
           setTransport(loadedTransport);
           setReverseCharge(loadedReverseCharge);
-          setItems(inv.items?.length ? inv.items : [EMPTY_ITEM()]);
+          const normalizedLoadedItems = inv.items?.length
+            ? inv.items.map(it => ({
+                ...it,
+                quantity: it.quantity !== undefined && it.quantity !== null ? String(it.quantity) : '1',
+                rate: it.rate !== undefined && it.rate !== null ? String(it.rate) : '',
+                unit: it.unit || 'Nos',
+              }))
+            : [EMPTY_ITEM()];
+          setItems(normalizedLoadedItems);
           setNotes(inv.notes || '');
           setTerms(inv.terms || '');
           setBankDetails(inv.bankDetails || sets.bankDetails || {});
@@ -781,7 +914,7 @@ export function CreateInvoice({ invoiceId: propInvoiceId, onNavigate: propOnNavi
             shipSameAsBilling: loadedShipSame,
             shipTo: loadedShipTo,
             transport: loadedTransport,
-            items: inv.items?.length ? inv.items : [EMPTY_ITEM()],
+            items: normalizedLoadedItems,
             notes: inv.notes || '',
             terms: inv.terms || '',
             bankDetails: inv.bankDetails || sets.bankDetails || {},
@@ -1074,7 +1207,7 @@ export function CreateInvoice({ invoiceId: propInvoiceId, onNavigate: propOnNavi
   const missingBizInfo = !business?.businessName || !business?.gstin;
 
   return (
-    <div className="w-full bg-bg text-text font-sans pb-28 lg:pb-12">
+    <div className="w-full bg-bg text-text font-sans pb-32 lg:pb-12">
 
       {/* ══ STICKY HEADER AREA (Reduced vertical padding, sticky below mobile top bar) ══ */}
       <header className="sticky top-14 md:top-0 z-30 bg-surface border-b border-border">
@@ -1272,29 +1405,31 @@ export function CreateInvoice({ invoiceId: propInvoiceId, onNavigate: propOnNavi
                     />
                   </Field>
 
-                  {/* Place of supply: dimmed placeholder color until state chosen; hint only after chosen */}
+                  {/* Place of supply: searchable dropdown */}
                   <Field
                     label="Place of supply"
                     htmlFor="place-of-supply"
                     error={errors.placeOfSupply}
                     helper={placeOfSupplyHint}
                   >
-                    <Select
+                    <SearchableSelect
                       id="place-of-supply"
                       value={placeOfSupply}
-                      className={!placeOfSupply ? 'text-faint' : 'text-text'}
+                      placeholder="Select state"
+                      searchPlaceholder="Search state..."
+                      clearable
                       error={Boolean(errors.placeOfSupply)}
-                      onChange={e => {
-                        setPlaceOfSupply(e.target.value);
-                        setCustomerData(p => ({ ...p, state: e.target.value }));
+                      options={INDIAN_STATES.map(s => ({
+                        value: s.name,
+                        label: `${s.code} — ${s.name}`,
+                        keywords: `${s.code} ${s.name}`,
+                      }))}
+                      onChange={val => {
+                        setPlaceOfSupply(val);
+                        setCustomerData(p => ({ ...p, state: val }));
                         setErrors(p => ({ ...p, placeOfSupply: null }));
                       }}
-                    >
-                      <option value="" className="text-faint">Select state</option>
-                      {INDIAN_STATES.map(s => (
-                        <option key={s.code} value={s.name} className="text-text">{s.code} — {s.name}</option>
-                      ))}
-                    </Select>
+                    />
                   </Field>
 
                   {/* GSTIN (optional) */}
@@ -1325,7 +1460,7 @@ export function CreateInvoice({ invoiceId: propInvoiceId, onNavigate: propOnNavi
                       id="customer-address"
                       rows={2}
                       value={customerData.address}
-                      placeholder="Street, City, PIN"
+                      placeholder="Enter billing address"
                       onChange={e => { setCustomerData(p => ({ ...p, address: e.target.value })); }}
                     />
                   </Field>
@@ -1412,17 +1547,19 @@ export function CreateInvoice({ invoiceId: propInvoiceId, onNavigate: propOnNavi
                           />
                         </Field>
                         <Field label="Ship-to state" htmlFor="shipto-state">
-                          <Select
+                          <SearchableSelect
                             id="shipto-state"
                             value={shipTo.state}
-                            className={!shipTo.state ? 'text-faint' : 'text-text'}
-                            onChange={e => setShipTo(p => ({ ...p, state: e.target.value }))}
-                          >
-                            <option value="" className="text-faint">Select state</option>
-                            {INDIAN_STATES.map(s => (
-                              <option key={s.code} value={s.name} className="text-text">{s.code} — {s.name}</option>
-                            ))}
-                          </Select>
+                            placeholder="Select state"
+                            searchPlaceholder="Search state..."
+                            clearable
+                            options={INDIAN_STATES.map(s => ({
+                              value: s.name,
+                              label: `${s.code} — ${s.name}`,
+                              keywords: `${s.code} ${s.name}`,
+                            }))}
+                            onChange={val => setShipTo(p => ({ ...p, state: val }))}
+                          />
                         </Field>
                         <Field label="Ship-to GSTIN" htmlFor="shipto-gstin" optional error={errors.shipToGstin}>
                           <Input
@@ -1593,29 +1730,6 @@ export function CreateInvoice({ invoiceId: propInvoiceId, onNavigate: propOnNavi
               </div>
 
             </div>
-
-            {/* ── INLINE FULL INVOICE PREVIEW ──────────────────────────────── */}
-            <div className="mt-6 bg-surface rounded-xl border border-border p-4 sm:p-6 space-y-4">
-              <div className="flex items-center justify-between gap-3">
-                <div>
-                  <h2 className="text-[15px] font-semibold text-text tracking-tight">Invoice Preview</h2>
-                  <p className="text-xs text-muted">Live preview matching the downloaded PDF</p>
-                </div>
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  onClick={handleDownloadPdf}
-                  disabled={isInvoiceEmpty}
-                >
-                  <Download className="w-3.5 h-3.5" /> Download PDF
-                </Button>
-              </div>
-              <div className="rounded-xl border border-border bg-white p-4 sm:p-6 shadow-[var(--shadow-card)] overflow-x-auto">
-                <div className="min-w-[680px] sm:min-w-0">
-                  <InvoiceDocument invoice={buildPayload()} />
-                </div>
-              </div>
-            </div>
           </div>
 
           {/* ── SUMMARY COLUMN (360px in grid, no extra margin or max-width) ── */}
@@ -1632,17 +1746,17 @@ export function CreateInvoice({ invoiceId: propInvoiceId, onNavigate: propOnNavi
         </div>
       </div>
 
-      {/* ══ MOBILE BOTTOM BAR (HIDDEN WHEN MAIN >= 1000PX) ═══════════════════ */}
-      <div className="lg:hidden fixed bottom-0 inset-x-0 z-30 bg-surface border-t border-border px-4 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom,0px))] flex items-center justify-between gap-3 shadow-lg">
-        <div>
+      {/* ══ MOBILE/TABLET BOTTOM BAR (HIDDEN >= lg) ═════════════════════════ */}
+      <div className="lg:hidden fixed bottom-0 inset-x-0 md:left-16 z-30 bg-surface border-t border-border px-4 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom,0px))] flex items-center justify-between gap-3 shadow-[var(--shadow-elevated)]">
+        <div className="min-w-0">
           <span className="text-xs text-muted block">Grand total</span>
-          <span className="text-base font-semibold text-accent tabular-nums">
+          <span className="text-base font-semibold text-accent tabular-nums truncate block">
             {formatCurrency(calc.grandTotal ?? 0)}
           </span>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 shrink-0">
           <Button variant="secondary" size="sm" onClick={() => setShowPreviewModal(true)}>
-            <Eye className="w-3.5 h-3.5" /> Preview
+            <Eye className="w-3.5 h-3.5" /> Full Preview
           </Button>
           <Button variant="primary" size="sm" onClick={() => handleSave('Issued')} disabled={saving}>
             {saving ? 'Saving…' : 'Issue'}

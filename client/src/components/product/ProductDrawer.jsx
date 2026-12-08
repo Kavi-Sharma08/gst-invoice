@@ -15,8 +15,9 @@ import React, {
 } from 'react';
 import { X, Loader2, AlertCircle, Plus, ChevronDown } from 'lucide-react';
 import {
-  Field, Input, Select, Button, Textarea,
+  Field, Input, Button, Textarea,
 } from '../invoice/InvoiceEditorUI';
+import { SearchableSelect } from '../ui/SearchableSelect';
 import { GST_RATES } from '../../gst/taxRules';
 import { useUnsavedChanges } from '../../utils/useUnsavedChanges';
 
@@ -302,7 +303,7 @@ export function ProductDrawer({
                 name="name"
                 type="text"
                 value={form.name}
-                placeholder="e.g. Website Design & Development"
+                placeholder="Enter product or service name"
                 autoComplete="off"
                 error={errors.name}
                 onChange={(e) => set('name', e.target.value)}
@@ -389,16 +390,14 @@ export function ProductDrawer({
 
               {/* Unit */}
               <Field label="Unit" htmlFor="product-unit">
-                <Select
+                <SearchableSelect
                   id="product-unit"
-                  name="unit"
                   value={form.unit}
-                  onChange={(e) => set('unit', e.target.value)}
-                >
-                  {UNITS.map((u) => (
-                    <option key={u} value={u}>{u}</option>
-                  ))}
-                </Select>
+                  placeholder="Select unit"
+                  searchPlaceholder="Search unit..."
+                  options={UNITS.map((u) => ({ value: u, label: u }))}
+                  onChange={(val) => set('unit', val)}
+                />
               </Field>
             </div>
 
@@ -408,18 +407,17 @@ export function ProductDrawer({
               htmlFor="product-gst"
               helper={gstHint}
             >
-              <Select
+              <SearchableSelect
                 id="product-gst"
-                name="gstRate"
                 value={form.gstRate}
-                onChange={(e) => set('gstRate', Number(e.target.value))}
-              >
-                {GST_RATES.map((r) => (
-                  <option key={r.value} value={r.value}>
-                    {GST_SHORT_LABELS[r.value] ?? `${r.value}%`}
-                  </option>
-                ))}
-              </Select>
+                placeholder="Select GST rate"
+                searchPlaceholder="Search GST rate..."
+                options={GST_RATES.map((r) => ({
+                  value: r.value,
+                  label: GST_SHORT_LABELS[r.value] ?? `${r.value}%`,
+                }))}
+                onChange={(val) => set('gstRate', Number(val))}
+              />
             </Field>
           </div>
 
